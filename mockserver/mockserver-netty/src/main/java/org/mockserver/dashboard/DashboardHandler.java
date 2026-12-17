@@ -54,6 +54,10 @@ public class DashboardHandler {
     private static final String DEFAULT_MIME_TYPE = "application/octet-stream";
 
     public void renderDashboard(final ChannelHandlerContext ctx, final HttpRequest request) throws Exception {
+        renderDashboard(ctx, request, false);
+    }
+
+    public void renderDashboard(final ChannelHandlerContext ctx, final HttpRequest request, boolean sessions) throws Exception {
         HttpResponse response = notFoundResponse();
         if (request.getMethod().getValue().equals("GET")) {
             String path = substringAfter(request.getPath().getValue(), PATH_PREFIX + "/dashboard");
@@ -75,7 +79,10 @@ public class DashboardHandler {
                     final String extension = substringAfterLast(path, ".");
                     final String contentType = MIME_MAP.getOrDefault(extension, DEFAULT_MIME_TYPE);
                     if (IS_STRING_CONTENT.contains(extension)) {
-                        final String content = new String(ByteStreams.toByteArray(contentStream), UTF_8.name());
+                        String content = new String(ByteStreams.toByteArray(contentStream), UTF_8.name());
+                        if (sessions && "html".equals(extension)) {
+                            content = content.replace("<head>", "<head><meta name=\"mockserver-session\" content=\"enabled\">");
+                        }
                         response =
                             response()
                                 .withStatusCode(200)
@@ -102,6 +109,9 @@ public class DashboardHandler {
         // mapper reads that field rather than a header. Copy it here so the response head is associated
         // with the client's own stream (see Http2StreamIds for how the id is captured inbound). Null on
         // HTTP/1.1, where it is a no-op.
+        if (sessions) {
+            response.withHeader("Cache-Control", "no-store").withHeader("X-Frame-Options", "DENY");
+        }
         response.withStreamId(request.getStreamId());
         if (!Boolean.TRUE.equals(request.isKeepAlive())) {
             ctx.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);

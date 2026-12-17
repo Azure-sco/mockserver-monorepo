@@ -547,6 +547,8 @@ The verified principal flows into the control-plane audit log (`AuditEntry.princ
 
 ### Control-Plane HTTP Basic Authentication
 
+The optional Netty [Dashboard login](../operations/dashboard-login.zh.md) uses this same Basic handler and a dedicated HTTPS origin. The server keeps the verified identity and scopes for a bounded lifetime, rechecks authorization on management requests, and closes session-bound WebSockets on logout or expiry. Without the dashboardSessionOrigin JVM property this extension is inactive.
+
 **Outcome.** `controlPlaneBasicAuthenticationRequired=true` lets a control-plane caller authenticate with `Authorization: Basic` over TLS, as an *alternative* to mTLS/JWT/OIDC. Users are configured only as password hashes (bcrypt, argon2, PBKDF2), guessing is throttled per source address with bounded state, and the verified user name is the audited principal. With the property off (the default) the handler chain is built exactly as before.
 
 ```mermaid

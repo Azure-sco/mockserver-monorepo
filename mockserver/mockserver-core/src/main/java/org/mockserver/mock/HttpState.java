@@ -391,6 +391,11 @@ public class HttpState {
     private static final ThreadLocal<Integer> LOCAL_PORT = new ThreadLocal<>();
     private final String uniqueLoopPreventionHeaderValue = "MockServer_" + UUIDService.getUUID();
     private final MockServerEventLog mockServerLog;
+    private final org.mockserver.authentication.DashboardSessions dashboardSessions;
+
+    public org.mockserver.authentication.DashboardSessions dashboardSessions() {
+        return dashboardSessions;
+    }
     // The maxWebSocketExpectations actually in force. LocalCallbackRegistry builds its bounded
     // registries lazily and exactly once, so the value handed to it at construction is the one that
     // sizes them for the process lifetime — see applyConfigurationUpdate().
@@ -559,6 +564,7 @@ public class HttpState {
      */
     public HttpState(Configuration configuration, MockServerLogger mockServerLogger, Scheduler scheduler, org.mockserver.extension.ExtensionRegistry extensionRegistry) {
         this.configuration = configuration;
+        this.dashboardSessions = org.mockserver.authentication.DashboardSessions.configured(configuration);
         this.extensionRegistry = extensionRegistry;
         this.dataPlaneHooks = extensionRegistry != null ? extensionRegistry.dataPlaneHooks() : null;
         this.corsHeaders = new CORSHeaders(configuration);
@@ -1231,7 +1237,8 @@ public class HttpState {
      * before the request body is aggregated.
      */
     public Expectation firstMatchingEarlyExpectation(HttpRequest headersOnly) {
-        if (requestMatchers.isEmpty() || isControlPlaneRequest(headersOnly)) {
+        if (requestMatchers.isEmpty() || isControlPlaneRequest(headersOnly)
+            || (dashboardSessions != null && dashboardSessions.isDashboardHost(headersOnly))) {
             return null;
         }
         return requestMatchers.firstMatchingEarlyExpectation(headersOnly);
@@ -7112,14 +7119,21 @@ public class HttpState {
         // mechanism enabled after startup and fall through to the null => "authenticated" branch.
         ControlPlaneAuthenticationSettings settings = controlPlaneAuthenticationSettings();
         // never invite a browser to send a password over a connection without TLS
-        boolean basicChallenge = controlPlaneAuthenticationHandler == null && Boolean.TRUE.equals(settings.controlPlaneBasicAuthenticationRequired())
+        boolean basicChallenge = dashboardSessions == null && controlPlaneAuthenticationHandler == null && Boolean.TRUE.equals(settings.controlPlaneBasicAuthenticationRequired())
             && (Boolean.TRUE.equals(request.isSecure()) || Boolean.TRUE.equals(settings.controlPlaneBasicAuthenticationAllowInsecure()));
         try {
             AuthenticationHandler resolvedControlPlaneAuthenticationHandler = getControlPlaneAuthenticationHandler(settings);
-            org.mockserver.authentication.AuthenticationResult authenticationResult =
-                resolvedControlPlaneAuthenticationHandler == null
+            org.mockserver.authentication.AuthenticationResult authenticationResult;
+            if (dashboardSessions != null && dashboardSessions.usesCookie(request)) {
+                authenticationResult = dashboardSessions.identity(request);
+                if (authenticationResult == null || resolvedControlPlaneAuthenticationHandler == null) {
+                    return new ControlPlaneAuthDecision(ControlPlaneAuthOutcome.UNAUTHENTICATED, null, null, false);
+                }
+            } else {
+                authenticationResult = resolvedControlPlaneAuthenticationHandler == null
                     ? org.mockserver.authentication.AuthenticationResult.authenticated(null, "none", java.util.Map.of(), java.util.Set.of())
                     : resolvedControlPlaneAuthenticationHandler.authenticate(request);
+            }
             if (authenticationResult.isAuthenticated()) {
                 if (Boolean.TRUE.equals(settings.controlPlaneAuthorizationEnabled()) && !controlPlaneAuthorized(request, authenticationResult, settings.controlPlaneScopeMapping(), readOverride)) {
                     recordAudit(request, authenticationResult, "FORBIDDEN", readOverride);
@@ -7197,6 +7211,11 @@ public class HttpState {
             );
         }
         return authorized;
+    }
+
+    /** A login or logout changes session state even for a read-only dashboard user. */
+    public void auditDashboardSession(HttpRequest request, org.mockserver.authentication.AuthenticationResult identity, boolean authorized) {
+        recordAudit(request, identity, authorized ? "AUTHORIZED" : "FORBIDDEN", () -> false);
     }
 
     private static final java.util.Set<String> CONTROL_PLANE_READ_PUTS = new java.util.HashSet<>(java.util.Arrays.asList(
@@ -8065,6 +8084,9 @@ public class HttpState {
      *                      failed never started; every other step skips what was never created
      */
     private void stop(boolean resetAsyncApi) {
+        if (dashboardSessions != null) {
+            dashboardSessions.stop();
+        }
         // first, while the scheduler and event loops can still carry each pending call's 503
         stopDataPlaneHooks();
         if (extensionAdminRoutes != null) {

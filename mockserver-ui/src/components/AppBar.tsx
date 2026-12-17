@@ -1,4 +1,5 @@
 import MuiAppBar from '@mui/material/AppBar';
+import DashboardSession from './DashboardSession';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
@@ -890,6 +891,7 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
           onClose={() => setPactOpen(false)}
           connectionParams={connectionParams}
         />
+        <DashboardSession />
         {/* Mode errors are surfaced through the app-wide notification store */}
       </Toolbar>
       <ClockDialog open={clockOpen} onClose={() => setClockOpen(false)} connectionParams={connectionParams} />

@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The Netty Dashboard can now use an HTTPS login page backed by native control-plane Basic authentication. Browser sessions close their management WebSockets on logout and expiry. See [setup and verification](docs/operations/dashboard-login.zh.md).
+
 - The dashboard can be built in Simplified Chinese, including navigation, the mock editor, and request inspection.
 
 ### Changed

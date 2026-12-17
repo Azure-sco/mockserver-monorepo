@@ -117,6 +117,11 @@ public final class ControlPlaneWebSocketUpgradeGate {
         );
         HttpState.ControlPlaneAuthDecision decision = httpState.evaluateControlPlaneAuthentication(mockServerRequest);
         if (decision.isAllowed()) {
+            if (httpState.dashboardSessions() != null && httpState.dashboardSessions().usesCookie(mockServerRequest)
+                && !httpState.dashboardSessions().bind(mockServerRequest, ctx.channel())) {
+                reject(ctx, HttpResponseStatus.UNAUTHORIZED);
+                return null;
+            }
             return decision.authenticated() ? new Admission(true, decision.principalIdentity()) : Admission.UNAUTHENTICATED;
         }
         HttpResponseStatus status = decision.outcome() == HttpState.ControlPlaneAuthOutcome.FORBIDDEN

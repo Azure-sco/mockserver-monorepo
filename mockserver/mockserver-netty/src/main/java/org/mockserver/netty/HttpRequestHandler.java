@@ -249,6 +249,10 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<HttpRequest>
         try {
             HostSubjectAlternativeNames.record(configuration, ctx.channel(), request.getFirstHeader(HOST.toString()));
 
+            if (httpState.dashboardSessions() != null && request.getPath() != null
+                && org.mockserver.dashboard.DashboardLogin.handle(httpState, request, responseWriter)) {
+                return;
+            }
             if (!httpState.handle(request, responseWriter, false)) {
 
                 // Cheapest-first gate for the control-plane routes serviced here (all path-based
@@ -441,7 +445,7 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<HttpRequest>
                     // Direct ctx write inside the handler bypasses NettyResponseWriter, so complete
                     // the in-flight token explicitly to keep the graceful-shutdown drain unblocked.
                     completeInFlight(inFlightRequest);
-                    dashboardHandler.renderDashboard(ctx, request);
+                    dashboardHandler.renderDashboard(ctx, request, httpState.dashboardSessions() != null);
 
                 } else if (controlPlaneCandidate && request.getMethod().getValue().equals("GET") && request.getPath().getValue().equals(PATH_PREFIX + "/openapi.yaml")) {
 
@@ -491,6 +495,9 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<HttpRequest>
                     completeInFlight(inFlightRequest);
                     metricsHandler.renderMetrics(ctx, request);
 
+                } else if (httpState.dashboardSessions() != null && httpState.dashboardSessions().isDashboardHost(request)) {
+                    // A mock must never serve arbitrary HTML or receive the session cookie on the admin origin.
+                    responseWriter.writeResponse(request, NOT_FOUND);
                 } else if (request.getMethod().getValue().equals("CONNECT")) {
 
                     String username = configuration.proxyAuthenticationUsername();
