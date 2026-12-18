@@ -104,6 +104,55 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('LiveResponseWidget with separate dashboard and data origins', () => {
+  beforeEach(() => {
+    document.head.insertAdjacentHTML('beforeend',
+      '<meta name="mockserver-session" content="enabled"><meta name="mockserver-data-origin" content="https://mock.example.test">');
+  });
+
+  afterEach(() => {
+    document.head.querySelectorAll('meta[name^="mockserver-"]').forEach(tag => tag.remove());
+  });
+
+  it('sends business headers to the advertised target without ambient credentials', async () => {
+    const calls = stubFetch({});
+    await renderWidget(JSON.stringify({ httpRequest: { method: 'GET', path: '/orders' } }));
+    expect(input('Target base URL').value).toBe('https://mock.example.test');
+    expect(screen.queryByTestId('try-it-cors-warning')).toBeNull();
+    const authorization = 'Bearer ' + crypto.randomUUID();
+    fireEvent.change(input('Live request headers'), { target: { value: 'Authorization: ' + authorization } });
+    fireEvent.click(sendButton());
+    await screen.findByTestId('try-it-result');
+    const send = calls.mock.calls.find(([url]) => String(url).endsWith('/orders'));
+    expect(send?.[0]).toBe('https://mock.example.test/orders');
+    expect(send?.[1]?.credentials).toBe('omit');
+    expect(send?.[1]?.redirect).toBe('manual');
+    expect(new Headers(send?.[1]?.headers).get('Authorization') === authorization).toBe(true);
+  });
+
+  it('keeps the business host on port changes and supports restoring a manual override', async () => {
+    stubFetch({ ports: [1090] });
+    await renderWidget(JSON.stringify({ httpRequest: { path: '/demo' } }));
+    fireEvent.click(await screen.findByText('1090'));
+    expect(input('Target base URL').value).toBe('https://mock.example.test:1090');
+    fireEvent.change(input('Target base URL'), { target: { value: window.location.origin } });
+    fireEvent.click(sendButton());
+    expect(await screen.findByTestId('try-it-failure')).toHaveTextContent('different host');
+    fireEvent.click(screen.getByRole('button', { name: 'Restore default' }));
+    expect(input('Target base URL').value).toBe('https://mock.example.test');
+  });
+
+  it('does not guess an unknown business host or reuse it in another workspace', async () => {
+    document.head.querySelector('meta[name="mockserver-data-origin"]')!.remove();
+    const json = JSON.stringify({ httpRequest: { path: '/demo' } });
+    const view = await renderWidget(json);
+    expect(sendButton()).toBeDisabled();
+    expect(input('Target base URL').value).toBe('');
+    await act(async () => view.rerender(widget(json, { host: 'other.test', port: '8443', secure: true })));
+    expect(input('Target base URL').value).toBe('https://other.test:8443');
+  });
+});
+
 describe('LiveResponseWidget request derivation', () => {
   it('pre-fills every literal matcher field', async () => {
     await renderWidget(

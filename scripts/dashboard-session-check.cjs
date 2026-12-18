@@ -9,6 +9,7 @@ const { chromium } = require('playwright');
 
 const admin = new URL(process.env.MS_ADMIN_ORIGIN);
 const data = new URL(process.env.MS_DATA_ORIGIN);
+const tryItOrigin = 'http://localhost:' + admin.port;
 const ttl = Number(process.env.MS_TTL);
 assert.equal(admin.protocol, 'https:');
 assert(['admin.localhost', 'localhost', '127.0.0.1'].includes(admin.hostname));
@@ -119,6 +120,56 @@ async function business(page) {
     console.log('PASS rule CRUD, exact matching, per-parameter mismatches, missing values and deletion');
 }
 
+async function tryIt(page) {
+    step = 'Try It default target on the authenticated dashboard';
+    const id = randomUUID();
+    const path = '/try-it/' + id;
+    const bearer = 'Bearer ' + randomUUID();
+    await api(page, 'expectation', {
+        id, httpRequest: { method: 'GET', path, headers: { Authorization: [bearer] } },
+        httpResponse: { statusCode: 202, body: 'try-it-matched' }
+    }, 201);
+    await page.getByRole('button', { name: /^(Mock views|Mock 功能)$/ }).click();
+    await page.getByRole('menuitem', { name: /^(Mocks view|Mock 规则页面)$/ }).click();
+    await page.getByTestId('quick-mock-path').fill(path);
+    await page.getByRole('button', { name: /^(Advanced|高级模式)$/ }).click();
+    await page.getByRole('button', { name: /^(Try It|试发 HTTP 请求…)$/ }).click();
+    const widget = page.getByTestId('live-response-widget');
+    assert.equal(await widget.getByRole('textbox', { name: /Target base URL|目标基础 URL/ }).inputValue(), tryItOrigin);
+    await widget.getByRole('textbox', { name: /Live request headers|试发请求头/ }).fill('Authorization: ' + bearer);
+
+    step = 'Try It browser request and session isolation';
+    const [response] = await Promise.all([
+        page.waitForResponse(res => res.url() === tryItOrigin + path && res.request().method() === 'GET'),
+        widget.getByRole('button', { name: /^(Send request|发送请求)$/ }).click()
+    ]);
+    assert.equal(response.status(), 202);
+    const sent = await response.request().allHeaders();
+    assert(sent.authorization === bearer && !sent.cookie && !sent['x-mockserver-session'],
+        'Expected only the synthetic business credentials');
+    await widget.getByTestId('try-it-result').getByText('try-it-matched', { exact: true }).waitFor();
+    const rejected = await fetch(tryItOrigin + read, {
+        method: 'PUT', headers: { Authorization: bearer }, redirect: 'error', signal: AbortSignal.timeout(5000)
+    });
+    assert.equal(rejected.status, 401, 'Business credentials must not grant management access');
+    await api(page, 'clear?type=expectations', { id });
+    step = 'Try It redirect protection';
+    const redirectTarget = data.origin + '/redirect-target/' + id;
+    let followed = false;
+    const observe = request => { if (request.url() === redirectTarget) followed = true; };
+    page.on('request', observe);
+    await api(page, 'expectation', {
+        id, httpRequest: { method: 'GET', path },
+        httpResponse: { statusCode: 307, headers: { Location: [redirectTarget] } }
+    }, 201);
+    await widget.getByRole('button', { name: /^(Send request|发送请求)$/ }).click();
+    await widget.getByTestId('try-it-failure').filter({ hasText: /Redirect stopped|已停止跳转/ }).waitFor();
+    assert(!followed, 'Business headers must never be forwarded on redirect');
+    page.off('request', observe);
+    await api(page, 'clear?type=expectations', { id });
+    console.log('PASS Try It business origin, session isolation, management denial and blocked redirect');
+}
+
 // The independent socket survives dashboard navigation. Only the server can close it on revocation.
 async function testSocket(witness, expected) {
     const opened = await witness.evaluate(path => new Promise((resolve, reject) => {
@@ -143,7 +194,7 @@ async function main() {
         const context = await browser.newContext({
             ignoreHTTPSErrors: true, viewport: { width: 1440, height: 900 }, serviceWorkers: 'block'
         });
-        await context.route('**/*', route => new URL(route.request().url()).origin === admin.origin
+        await context.route('**/*', route => [admin.origin, tryItOrigin].includes(new URL(route.request().url()).origin)
             ? route.continue() : route.abort());
         const witness = await context.newPage();
         await witness.goto(admin.origin + login);
@@ -196,10 +247,37 @@ async function main() {
         }
         console.log('PASS health, anonymous dashboard redirect, API and WSS denial, no Basic challenge');
 
+        step = 'login interaction and reduced motion';
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.mouse.click(210, 345);
+        assert(await page.locator('.ripple').evaluate(ring =>
+            ring.style.left === '210px' && ring.style.top === '345px' && ring.getAnimations().length === 1));
+        await page.locator('#username').focus();
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('.lid')).transform !== 'none');
+        await page.keyboard.press('Tab');
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('.shield')).opacity === '1');
+        await page.locator('.toggle').click();
+        assert.equal(await page.locator('#password').getAttribute('type'), 'text');
+        await page.locator('.toggle').click();
+        assert.equal(await page.locator('#password').getAttribute('type'), 'password');
+        await page.waitForFunction(() => !document.querySelector('.ripple').getAnimations().length);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.mouse.click(320, 400);
+        assert.equal(await page.locator('.ripple').evaluate(el => el.getAnimations().length), 0);
+        await page.setViewportSize({ width: 390, height: 844 });
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        if (process.env.MS_SCREENSHOT) {
+            await page.screenshot({ path: process.env.MS_SCREENSHOT + '.mobile.png' });
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        console.log('PASS pointer feedback, keyboard focus, password visibility, reduced motion and mobile width');
+
         step = 'wrong password';
         await submit(randomUUID());
         await page.getByRole('alert').filter({ hasText: /密码错误|不正确|Invalid|incorrect/i }).waitFor();
         await testSocket(witness, false);
+        assert(await page.locator('#password').evaluate(input => document.activeElement === input && !input.value));
         step = 'login and refresh';
         await connect(() => submit(password));
         await connect(() => page.reload());
@@ -216,6 +294,7 @@ async function main() {
         }
         console.log('PASS wrong password, login, dashboard WSS, refresh, secure cookie and CSRF denial');
         await business(page);
+        await tryIt(page);
 
         step = 'logout, live socket closure and replay of revoked cookie';
         await testSocket(witness, true);

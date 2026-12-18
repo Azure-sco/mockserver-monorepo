@@ -393,6 +393,11 @@ public class HttpState {
     private final MockServerEventLog mockServerLog;
     private final org.mockserver.authentication.DashboardSessions dashboardSessions;
 
+    public String dashboardDataRequestOrigin(HttpRequest request) {
+        return dashboardSessions != null && dashboardSessions.isDataRequest(request)
+            && !request.isControlPlaneRequest() && !isControlPlaneRequest(request) ? dashboardSessions.origin() : null;
+    }
+
     public org.mockserver.authentication.DashboardSessions dashboardSessions() {
         return dashboardSessions;
     }
@@ -1238,7 +1243,8 @@ public class HttpState {
      */
     public Expectation firstMatchingEarlyExpectation(HttpRequest headersOnly) {
         if (requestMatchers.isEmpty() || isControlPlaneRequest(headersOnly)
-            || (dashboardSessions != null && dashboardSessions.isDashboardHost(headersOnly))) {
+            || (dashboardSessions != null && (dashboardSessions.isDashboardHost(headersOnly)
+                || (CORSHeaders.isCorsPreflight(headersOnly) && dashboardSessions.isDataRequest(headersOnly))))) {
             return null;
         }
         return requestMatchers.firstMatchingEarlyExpectation(headersOnly);

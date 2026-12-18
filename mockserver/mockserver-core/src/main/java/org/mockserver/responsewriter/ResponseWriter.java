@@ -44,6 +44,39 @@ public abstract class ResponseWriter {
     private CORSHeaders corsHeaders;
     private final DefaultResponseHeaders defaultResponseHeaders;
 
+    // Keep the ordinary mock request path allocation-free. Only a verified dashboard
+    // request needs a more specific policy in the writer's existing lazy CORS slot.
+    private static final class DashboardCors extends CORSHeaders {
+        private final String origin;
+
+        private DashboardCors(Configuration configuration, String origin) {
+            super(configuration);
+            this.origin = origin;
+        }
+
+        private boolean permits(Configuration config, HttpRequest request) {
+            String allowed = config.corsAllowOrigin();
+            if (isNotBlank(allowed) && !"*".equals(allowed) && !origin.equals(allowed)) {
+                return false;
+            }
+            String methods = config.corsAllowMethods();
+            if (isNotBlank(methods) && !"*".equals(methods) && isCorsPreflight(request)) {
+                String requested = request.getFirstHeader(ACCESS_CONTROL_REQUEST_METHOD.toString());
+                for (String method : methods.split(",")) {
+                    if (requested.equals(method.trim())) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            return true;
+        }
+    }
+
+    public void allowDashboardOrigin(String origin) {
+        corsHeaders = new DashboardCors(configuration, origin);
+    }
+
     protected ResponseWriter(Configuration configuration, MockServerLogger mockServerLogger) {
         this.configuration = configuration;
         this.mockServerLogger = mockServerLogger;
@@ -88,7 +121,15 @@ public abstract class ResponseWriter {
         if (request.getPath() != null && isControlPlanePathCandidate(request.getPath().getValue()) && !requestedMethod.isEmpty()) {
             response.withHeader(ACCESS_CONTROL_ALLOW_METHODS.toString(), requestedMethod);
         }
-        corsHeaders().addCORSHeaders(request, response);
+        if (corsHeaders instanceof DashboardCors) {
+            response.replaceHeader(ACCESS_CONTROL_ALLOW_METHODS.toString(), requestedMethod);
+            String headers = request.getFirstHeader(ACCESS_CONTROL_REQUEST_HEADERS.toString());
+            if (!headers.isEmpty()) {
+                response.withHeader(ACCESS_CONTROL_ALLOW_HEADERS.toString(), headers);
+            }
+        } else {
+            corsHeaders().addCORSHeaders(request, response);
+        }
         writeResponse(request, response, false);
     }
 
@@ -100,6 +141,11 @@ public abstract class ResponseWriter {
         // responses get the corsAllowOrigin policy, and only when enableCORSForAllResponses is on
         if (apiResponse) {
             corsHeaders().addControlPlaneCORSHeaders(request, response);
+        } else if (corsHeaders instanceof DashboardCors dashboard) {
+            if (dashboard.permits(configuration, request) && !response.containsHeader(ACCESS_CONTROL_ALLOW_ORIGIN.toString())) {
+                response.withHeader(ACCESS_CONTROL_ALLOW_ORIGIN.toString(), dashboard.origin);
+                response.withHeader(VARY.toString(), "Origin");
+            }
         } else if (configuration.enableCORSForAllResponses()) {
             corsHeaders().addCORSHeaders(request, response);
         }

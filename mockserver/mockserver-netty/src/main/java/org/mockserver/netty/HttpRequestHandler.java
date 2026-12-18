@@ -445,7 +445,7 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<HttpRequest>
                     // Direct ctx write inside the handler bypasses NettyResponseWriter, so complete
                     // the in-flight token explicitly to keep the graceful-shutdown drain unblocked.
                     completeInFlight(inFlightRequest);
-                    dashboardHandler.renderDashboard(ctx, request, httpState.dashboardSessions() != null);
+                    dashboardHandler.renderDashboard(ctx, request, httpState.dashboardSessions());
 
                 } else if (controlPlaneCandidate && request.getMethod().getValue().equals("GET") && request.getPath().getValue().equals(PATH_PREFIX + "/openapi.yaml")) {
 

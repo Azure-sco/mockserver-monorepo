@@ -23,16 +23,8 @@ import CopyButton from './CopyButton';
  * "Try It" — fires a real HTTP request derived from the expectation draft's
  * request matcher and shows the live status, headers, body and round-trip time.
  *
- * Port model: MockServer serves mock responses AND the `/mockserver/*` control
- * plane on the *same* listener, and the dashboard is served from that same
- * listener (`/mockserver/dashboard`). So the dashboard's own origin — the
- * `connectionParams` every other client module already uses — IS a valid mock
- * target, and is the default here precisely because it is same-origin (no CORS).
- * A server may bind additional ports
- * (`-serverPort 1080,1090`); those are read from `PUT /mockserver/status` and
- * offered as one-click targets, but they are cross-origin from the dashboard, so
- * choosing one raises the CORS warning. When the status call fails the widget
- * degrades to the dashboard's own origin and says so rather than guessing a port.
+ * A session-protected dashboard has a dedicated host. Only use its advertised data
+ * origin for that dashboard, never for another workspace's connection.
  */
 
 const MAX_BODY_CHARS = 100_000;
@@ -442,7 +434,9 @@ function buildQueryString(text: string): string {
 
 function originOf(url: string): string | null {
   try {
-    return new URL(url).origin;
+    const parsed = new URL(url);
+    if (parsed.username || parsed.password || !['http:', 'https:'].includes(parsed.protocol)) return null;
+    return parsed.origin;
   } catch {
     return null;
   }
@@ -470,7 +464,13 @@ export default function LiveResponseWidget({
   connectionParams: ConnectionParams;
   onClose: () => void;
 }) {
-  const dashboardBaseUrl = useMemo(() => buildBaseUrl(connectionParams), [connectionParams]);
+  const dashboardBaseUrl = buildBaseUrl(connectionParams);
+  const protectedPage = Boolean(document.head.querySelector('meta[name="mockserver-session"][content="enabled"]'));
+  const dedicated = protectedPage && originOf(dashboardBaseUrl) === window.location.origin;
+  const dataOrigin = dedicated
+    ? document.head.querySelector<HTMLMetaElement>('meta[name="mockserver-data-origin"]')?.content
+    : undefined;
+  const defaultTarget = dedicated ? dataOrigin ?? '' : dashboardBaseUrl;
 
   // The derivation is SNAPSHOT into state, never recomputed behind the user's
   // back: the composer keeps editing the draft while this panel is open, and
@@ -481,7 +481,9 @@ export default function LiveResponseWidget({
   const [request, setRequest] = useState<EditableRequest>(() => derivation.request);
   const [seedSignature, setSeedSignature] = useState(() => matcherSignature(expectationJson));
 
-  const [targetBaseUrl, setTargetBaseUrl] = useState(dashboardBaseUrl);
+  const [custom, setCustom] = useState<{ connection: string; url: string }>();
+  const targetBaseUrl = custom?.connection === dashboardBaseUrl ? custom.url : defaultTarget;
+  const setTargetBaseUrl = (url: string) => setCustom({ connection: dashboardBaseUrl, url });
   const [otherPorts, setOtherPorts] = useState<number[]>([]);
   const [portsUnknown, setPortsUnknown] = useState(false);
   const [sending, setSending] = useState(false);
@@ -501,8 +503,7 @@ export default function LiveResponseWidget({
     setFailure(null);
   }, [expectationJson, currentSignature]);
 
-  // Additional bound ports are a convenience only — the dashboard's own origin
-  // is always a valid target, so a failure here degrades to a caption.
+  // Port discovery stays on the management connection, never the business host.
   useEffect(() => {
     const controller = new AbortController();
     getServerStatus(connectionParams, controller.signal)
@@ -539,6 +540,11 @@ export default function LiveResponseWidget({
   );
 
   const send = useCallback(async () => {
+    if (protectedPage && (!targetOrigin || new URL(targetOrigin).hostname.replace(/\.$/, '') === window.location.hostname)) {
+      setResult(null);
+      setFailure(uiText('Enter a business URL on a different host.', '请填写业务地址，管理域名不能用于试发。'));
+      return;
+    }
     const path = request.path.startsWith('/') ? request.path : `/${request.path}`;
     const url = `${targetBaseUrl.replace(/\/+$/, '')}${path}${buildQueryString(request.query)}`;
     const method = request.method.trim().toUpperCase() || 'GET';
@@ -582,9 +588,18 @@ export default function LiveResponseWidget({
       const res = await fetch(url, {
         method,
         headers: headerInit,
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        redirect: protectedPage ? 'manual' : 'follow',
         body: bodyAllowed ? request.body : undefined,
         signal: controller.signal,
       });
+      if (res.type === 'opaqueredirect') {
+        if (abortRef.current === controller) {
+          setFailure(uiText('Redirect stopped to protect business headers and request data.', '业务接口返回了重定向。为保护请求头和正文，已停止跳转。'));
+        }
+        return;
+      }
       // Skip reading the body when the server DECLARES an oversize one. Note this
       // is a courtesy, not a hard bound: a chunked or length-less response has no
       // content-length, so it is still read in full before being truncated for
@@ -612,6 +627,11 @@ export default function LiveResponseWidget({
       const detail = err instanceof Error ? err.message : String(err);
       if (aborted) {
         setFailure(uiText(`No response within ${REQUEST_TIMEOUT_MS / 1000}s — the request was aborted (${url}).`, `${REQUEST_TIMEOUT_MS / 1000} 秒内未收到响应，请求已中止（${url}）。`));
+      } else if (dedicated && targetOrigin === dataOrigin) {
+        setFailure(uiText(
+          'Could not reach the business endpoint. Check the address, certificate and CORS configuration.',
+          '无法读取业务接口响应，请检查业务地址、证书和跨域配置。',
+        ));
       } else if (crossOrigin) {
         // fetch reports a CORS block and a connection failure identically (an
         // opaque TypeError), so name the far more likely cause explicitly rather
@@ -633,7 +653,7 @@ export default function LiveResponseWidget({
       clearTimeout(timer);
       if (abortRef.current === controller) setSending(false);
     }
-  }, [request, targetBaseUrl, crossOrigin, targetOrigin]);
+  }, [request, targetBaseUrl, crossOrigin, targetOrigin, dedicated, dataOrigin, protectedPage]);
 
   const statusColour = (status: number) =>
     status >= 500 ? 'error' : status >= 400 ? 'warning' : status >= 200 && status < 300 ? 'success' : 'default';
@@ -697,13 +717,20 @@ export default function LiveResponseWidget({
               onChange={(e) => setTargetBaseUrl(e.target.value)}
               sx={{ flex: '1 1 280px' }}
               helperText={
-                portsUnknown
+                dedicated
+                  ? dataOrigin
+                    ? uiText('Business endpoint · no dashboard cookies sent', '业务接口地址，试发时不携带管理端 Cookie。')
+                    : uiText('Enter the business endpoint or configure mockserver.dashboardDataOrigin.', '请填写业务地址，或配置 mockserver.dashboardDataOrigin。')
+                  : portsUnknown
                   ? uiText('Could not read the server’s bound ports — using the port serving this dashboard.', "无法读取服务器监听端口，将使用当前控制台端口。")
                   : uiText('MockServer serves mocks and the control plane on the same port as this dashboard.', "Mock 接口和控制 API 使用与此控制台相同的端口。")
               }
               slotProps={{ htmlInput: { 'aria-label': uiText('Target base URL', "目标基础 URL"), sx: { fontFamily: monospaceFontFamily } } }}
             />
-            {otherPorts.length > 0 && (
+            {dataOrigin && targetBaseUrl !== dataOrigin && (
+              <Button onClick={() => { setCustom(undefined); setFailure(null); }}>{uiText('Restore default', '恢复业务地址')}</Button>
+            )}
+            {(!dedicated || dataOrigin) && otherPorts.length > 0 && (
               <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center', flexWrap: 'wrap', pt: 0.5 }}>
                 <Typography variant="caption" color="text.secondary">{uiText("Also bound:", "其他监听端口：")}</Typography>
                 {otherPorts.map((p) => (
@@ -711,18 +738,18 @@ export default function LiveResponseWidget({
                     key={p}
                     size="small"
                     label={String(p)}
-                    onClick={() =>
-                      setTargetBaseUrl(
-                        buildBaseUrl({ ...connectionParams, port: String(p) }),
-                      )
-                    }
+                    onClick={() => {
+                      const target = new URL(defaultTarget);
+                      target.port = String(p);
+                      setTargetBaseUrl(target.href.replace(/\/$/, ''));
+                    }}
                   />
                 ))}
               </Box>
             )}
           </Box>
 
-          {crossOrigin && (
+          {crossOrigin && targetOrigin !== dataOrigin && (
             <Alert severity="warning" variant="outlined" sx={{ mb: 1 }} data-testid="try-it-cors-warning">
               {uiText(`${targetOrigin} is a different origin from this dashboard (${typeof window !== 'undefined' ? window.location.origin : ''}). `, `${targetOrigin} 与此控制台（${typeof window !== 'undefined' ? window.location.origin : ''}）不同源。 `) +
                 uiText('The browser will block the response unless MockServer has CORS enabled on that port ', "请在目标 MockServer 端口启用 CORS，浏览器才能读取响应 ") +
@@ -795,7 +822,7 @@ export default function LiveResponseWidget({
               size="small"
               startIcon={<SendIcon fontSize="small" />}
               onClick={() => void send()}
-              disabled={sending || request.path.trim().length === 0}
+              disabled={sending || request.path.trim().length === 0 || !targetBaseUrl.trim()}
             >
               {sending ? uiText('Sending…', "正在发送…") : uiText('Send request', "发送请求")}
             </Button>

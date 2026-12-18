@@ -319,6 +319,10 @@ public class HttpActionHandler {
                 .setArguments(request)
         );
 
+        String dashboardOrigin = httpStateHandler.dashboardDataRequestOrigin(request);
+        if (dashboardOrigin != null) {
+            earlyResponseWriter.allowDashboardOrigin(dashboardOrigin);
+        }
         final AtomicBoolean postProcessed = new AtomicBoolean(false);
         Runnable expectationPostProcessor = () -> {
             if (postProcessed.compareAndSet(false, true)) {
@@ -395,6 +399,16 @@ public class HttpActionHandler {
             responseWriter.writeResponse(request, OK);
             logCorsResponse(request);
             return;
+        }
+
+        String dashboardOrigin = httpStateHandler.dashboardDataRequestOrigin(request);
+        if (dashboardOrigin != null) {
+            responseWriter.allowDashboardOrigin(dashboardOrigin);
+            if (CORSHeaders.isCorsPreflight(request)) {
+                responseWriter.writeDataPlanePreflightResponse(request);
+                logCorsResponse(request);
+                return;
+            }
         }
 
         CrudDispatcher crudDispatcher = httpStateHandler.getCrudDispatcher();

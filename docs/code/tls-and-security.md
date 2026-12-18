@@ -665,6 +665,8 @@ flowchart TD
 | `McpStreamableHttpHandler`, `Http3MockServerHandler` | `mockserver-netty` | The MCP endpoint's own CORS headers use `isControlPlaneOriginAllowed` |
 | `ControlPlaneWebSocketUpgradeGate` | `mockserver-netty/.../websocketregistry/` | Shared upgrade gate for the dashboard and callback WebSockets: origin check (`403`), then control-plane authentication (`401`/`403`) |
 
+**Session Dashboard Try It.** When dashboard sessions are enabled, the server advertises the separate business origin via a meta tag. An exact match of the dashboard Origin, business Host and protocol allows a credential-free CORS response on data routes only. The server answers these preflights before expectation matching. Explicit origin and method restrictions still apply. The browser omits ambient credentials and stops redirects to avoid forwarding business headers. See the [dashboard setup guide](../operations/dashboard-login.zh.md).
+
 **Why a separate property.** From 7.0.0 to 9.2.0 a blank `corsAllowOrigin` reflected any origin on every control-plane response and `/mockserver/*` preflights were always answered, so any web site a developer visited could read recorded traffic from, and write expectations to, a MockServer on their machine. Tightening `corsAllowOrigin` itself would have changed CORS for users' mocked APIs, and its only remedy (`*`) would have reopened the control plane, so the two policies are now separate.
 
 **Fixed at startup.** `controlPlaneCorsAllowOrigin` and `controlPlaneTrustedHostSuffixes` are never applied by `PUT /mockserver/configuration` (`ConfigurationDTO.applyTo` skips them; `HttpState.applyConfigurationUpdate` WARNs), so a blind cross-site write to the control plane cannot widen them.

@@ -41,6 +41,19 @@ describe('Control plane sessions', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('账号或密码错误'));
     expect(input).toHaveValue('');
     expect(input).toHaveAttribute('type', 'password');
+    expect(input).toHaveFocus();
+    fireEvent.input(input, { target: { value: crypto.randomUUID() } });
+    expect(screen.getByRole('alert')).toBeEmptyDOMElement();
+  });
+
+  it('shows a keyboard Caps Lock hint only while password input is active', () => {
+    render(<Login />);
+    const input = screen.getByLabelText('密码');
+    input.focus();
+    fireEvent.keyDown(input, { key: 'A', modifierCapsLock: true });
+    expect(screen.getByRole('status')).toHaveTextContent('大写锁定');
+    fireEvent.blur(input);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('does not probe the session endpoint on a legacy dashboard', () => {

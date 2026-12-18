@@ -11,7 +11,17 @@
 | 已有业务接口 | http://localhost:1080/hello |
 | 原生健康检查 | `PUT /mockserver/status` 和 `GET /mockserver/ready` |
 
-浏览器应将 `admin.localhost` 解析到本机。仅在该主机名上开放登录页和它的 JS、CSS。直接打开旧的 Dashboard 入口会跳转到 HTTPS 登录页。管理员域名不承载业务 Mock，避免同源下的模拟 HTML 读取控制台，或让规则记录会话 Cookie。调试业务请求请用 Postman 或 curl 指向原业务地址。页面「试一试」默认指向管理域名，使用时要改成业务地址，并考虑浏览器跨域和混合内容限制。
+浏览器应将 `admin.localhost` 解析到本机。仅在该主机名上开放登录页和它的 JS、CSS。直接打开旧的 Dashboard 入口会跳转到 HTTPS 登录页。管理员域名不承载业务 Mock，避免同源下的模拟 HTML 读取控制台，或让规则记录会话 Cookie。
+
+登录页支持键盘操作和密码显隐。密码框获得焦点时，按键会触发大写锁定检测。登录失败后可直接重输密码。系统启用「减少动态效果」时，跟随光效和点击波纹会关闭。
+
+### 从 Dashboard 试发业务请求
+
+1. 登录后打开 HTTP 规则编辑器，选择「试发 HTTP 请求…」。本机管理地址 `https://admin.localhost:1080` 对应的目标基础 URL 自动填成 `http://localhost:1080`，其他本地端口同理。
+2. 确认路径和请求头后发送。浏览器会发送真实请求，可能消耗规则的剩余次数。手填的 Authorization、Token、API Key 和签名由业务规则匹配，浏览器不附带管理会话。遇到重定向会停止跳转，避免把业务凭证转发给其他地址。修改目标后可点「恢复业务地址」。
+3. 企业环境在启动参数中指定 `-Dmockserver.dashboardDataOrigin=https://mock.test.example.com`。使用独立业务主机名，可带端口，不带路径、尾斜杠、查询参数或凭证。仅本机回环地址支持 HTTP。未配置映射时，其他管理域名需要手填业务地址。
+
+内置跨域支持只对配置的业务地址和管理页来源生效，浏览器预检不会消耗 Mock 规则。若已配置 corsAllowOrigin 或 corsAllowMethods，请确认允许管理页来源和请求方法。反向代理需保留 Host、Origin 和协议，或在网关为管理页来源配置精确的跨域响应。无需全局开放 CORS。Postman 和 curl 仍使用原业务地址。
 
 ### 首次登录和轮换
 

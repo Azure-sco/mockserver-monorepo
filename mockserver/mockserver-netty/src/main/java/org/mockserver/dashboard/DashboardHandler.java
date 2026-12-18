@@ -6,6 +6,7 @@ import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpHeaderValues;
+import org.mockserver.authentication.DashboardSessions;
 import org.mockserver.model.HttpRequest;
 import org.mockserver.model.HttpResponse;
 
@@ -58,6 +59,14 @@ public class DashboardHandler {
     }
 
     public void renderDashboard(final ChannelHandlerContext ctx, final HttpRequest request, boolean sessions) throws Exception {
+        renderDashboard(ctx, request, sessions, null);
+    }
+
+    public void renderDashboard(ChannelHandlerContext ctx, HttpRequest request, DashboardSessions sessions) throws Exception {
+        renderDashboard(ctx, request, sessions != null, sessions == null ? null : sessions.dataOrigin());
+    }
+
+    private void renderDashboard(ChannelHandlerContext ctx, HttpRequest request, boolean sessions, String dataOrigin) throws Exception {
         HttpResponse response = notFoundResponse();
         if (request.getMethod().getValue().equals("GET")) {
             String path = substringAfter(request.getPath().getValue(), PATH_PREFIX + "/dashboard");
@@ -81,7 +90,11 @@ public class DashboardHandler {
                     if (IS_STRING_CONTENT.contains(extension)) {
                         String content = new String(ByteStreams.toByteArray(contentStream), UTF_8.name());
                         if (sessions && "html".equals(extension)) {
-                            content = content.replace("<head>", "<head><meta name=\"mockserver-session\" content=\"enabled\">");
+                            String meta = "<meta name=\"mockserver-session\" content=\"enabled\">";
+                            if (dataOrigin != null) {
+                                meta += "<meta name=\"mockserver-data-origin\" content=\"" + dataOrigin + "\">";
+                            }
+                            content = content.replace("<head>", "<head>" + meta);
                         }
                         response =
                             response()

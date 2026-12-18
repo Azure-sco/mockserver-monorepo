@@ -3,12 +3,19 @@ package org.mockserver.authentication;
 import io.netty.channel.embedded.EmbeddedChannel;
 import org.junit.Test;
 import org.mockserver.authentication.basic.BasicAuthenticationHandler;
+import org.mockserver.configuration.Configuration;
+import org.mockserver.logging.MockServerLogger;
+import org.mockserver.mock.HttpState;
+import org.mockserver.mock.action.http.HttpActionHandler;
 import org.mockserver.model.HttpRequest;
+import org.mockserver.model.HttpResponse;
+import org.mockserver.responsewriter.ResponseWriter;
 
 import java.util.Map;
 import java.util.Set;
 
 import static org.junit.Assert.*;
+import static org.mockito.Mockito.*;
 import static org.mockserver.model.HttpRequest.request;
 
 public class DashboardSessionsTest {
@@ -60,6 +67,95 @@ public class DashboardSessionsTest {
         } finally {
             socket.finishAndReleaseAll();
         }
+    }
+
+    @Test
+    public void localDataOriginRequiresExactBrowserOriginAndTarget() {
+        DashboardSessions local = new DashboardSessions("https://admin.localhost:1080", 60);
+        assertEquals("http://localhost:1080", local.dataOrigin());
+        assertNull(sessions.dataOrigin());
+        assertNull(new DashboardSessions("https://admin.localhost", 60).dataOrigin());
+        HttpRequest data = request("/orders").withMethod("GET").withSecure(false)
+            .withHeader("Host", "localhost:1080").withHeader("Origin", local.origin());
+        assertTrue(local.isDataRequest(data));
+        assertFalse(local.isDataRequest(data.clone().withSecure(true)));
+        assertFalse(local.isDataRequest(data.clone().replaceHeader(org.mockserver.model.Header.header("Host", "localhost:1081"))));
+        assertFalse(local.isDataRequest(data.clone().replaceHeader(org.mockserver.model.Header.header("Origin", "null"))));
+        assertFalse(local.isDataRequest(data.clone().replaceHeader(org.mockserver.model.Header.header("Origin", "https://admin.localhost:1081"))));
+        assertFalse(local.isDataRequest(data.clone().withHeader("Origin", "https://other.test")));
+        assertFalse(local.isDataRequest(data.clone().withHeader("Host", "other.test")));
+    }
+
+    @Test
+    public void validatesExplicitDataOrigins() {
+        assertEquals("https://mock.example.test", new DashboardSessions(ORIGIN, 60, "https://mock.example.test").dataOrigin());
+        assertEquals("https://mock.example.test", new DashboardSessions(ORIGIN, 60, "https://mock.example.test:443").dataOrigin());
+        assertEquals("http://localhost", new DashboardSessions(ORIGIN, 60, "http://localhost:80").dataOrigin());
+        for (String invalid : new String[] {ORIGIN, ORIGIN + ":1081", "http://mock.example.test", "https://u@host",
+            "https://host/path", "https://host?x", "https://host#x", "https://host:65536", "//host", "https://host\"<x>"}) {
+            assertThrows(IllegalArgumentException.class, () -> new DashboardSessions(ORIGIN, 60, invalid));
+        }
+    }
+
+    @Test
+    public void answersDashboardPreflightBeforeCrudAndMatchingWithoutEnablingGlobalCors() {
+        Configuration config = Configuration.configuration().enableCORSForAllResponses(false).enableCORSForAPI(false);
+        MockServerLogger logger = mock(MockServerLogger.class);
+        HttpState state = mock(HttpState.class);
+        when(state.getMockServerLogger()).thenReturn(logger);
+        when(state.getUniqueLoopPreventionHeaderName()).thenReturn("X-Loop");
+        when(state.getUniqueLoopPreventionHeaderValue()).thenReturn("local");
+        HttpRequest options = request("/orders").withMethod("OPTIONS").withHeader("Origin", ORIGIN)
+            .withHeader("Access-Control-Request-Method", "POST")
+            .withHeader("Access-Control-Request-Headers", "authorization, content-type");
+        when(state.dashboardDataRequestOrigin(options)).thenReturn(ORIGIN);
+        class CapturingWriter extends ResponseWriter {
+            HttpResponse sent;
+
+            CapturingWriter() {
+                super(config, logger);
+            }
+
+            @Override
+            public void sendResponse(HttpRequest request, HttpResponse response) {
+                sent = response;
+            }
+        }
+        CapturingWriter writer = new CapturingWriter();
+        new HttpActionHandler(config, null, state, null, null)
+            .processAction(options, writer, null, Set.of(), false, true);
+        verify(state, never()).getCrudDispatcher();
+        verify(state, never()).firstMatchingExpectation(any());
+        assertEquals(Integer.valueOf(200), writer.sent.getStatusCode());
+        assertEquals(ORIGIN, writer.sent.getFirstHeader("Access-Control-Allow-Origin"));
+        assertEquals("POST", writer.sent.getFirstHeader("Access-Control-Allow-Methods"));
+        assertEquals("authorization, content-type", writer.sent.getFirstHeader("Access-Control-Allow-Headers"));
+        assertFalse(config.enableCORSForAPI());
+        assertFalse(config.enableCORSForAllResponses());
+
+        HttpRequest post = request("/orders").withMethod("POST").withHeader("Origin", ORIGIN);
+        CapturingWriter actual = new CapturingWriter();
+        actual.allowDashboardOrigin(ORIGIN);
+        actual.writeResponse(post, HttpResponse.response(), false);
+        assertEquals(ORIGIN, actual.sent.getFirstHeader("Access-Control-Allow-Origin"));
+        assertEquals("", actual.sent.getFirstHeader("Access-Control-Allow-Credentials"));
+        CapturingWriter explicit = new CapturingWriter();
+        explicit.allowDashboardOrigin(ORIGIN);
+        explicit.writeResponse(post, HttpResponse.response().withHeader("Access-Control-Allow-Origin", "https://app.example"), false);
+        assertEquals("https://app.example", explicit.sent.getFirstHeader("Access-Control-Allow-Origin"));
+        CapturingWriter ordinary = new CapturingWriter();
+        ordinary.writeResponse(post, HttpResponse.response(), false);
+        assertEquals("", ordinary.sent.getFirstHeader("Access-Control-Allow-Origin"));
+
+        config.enableCORSForAllResponses(true).corsAllowOrigin("https://other.example");
+        writer.writeDataPlanePreflightResponse(options);
+        assertFalse(writer.sent.containsHeader("Access-Control-Allow-Origin"));
+        config.corsAllowOrigin(ORIGIN).corsAllowMethods("GET, PUT");
+        writer.writeDataPlanePreflightResponse(options);
+        assertFalse(writer.sent.containsHeader("Access-Control-Allow-Origin"));
+        config.corsAllowMethods("GET, POST");
+        writer.writeDataPlanePreflightResponse(options);
+        assertEquals(ORIGIN, writer.sent.getFirstHeader("Access-Control-Allow-Origin"));
     }
 
     @Test

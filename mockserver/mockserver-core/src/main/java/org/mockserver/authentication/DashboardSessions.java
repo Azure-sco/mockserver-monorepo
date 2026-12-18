@@ -26,6 +26,7 @@ public final class DashboardSessions {
     private final Map<String, Session> sessions = new HashMap<>();
     private final String origin;
     private final String authority;
+    private final URI dataOrigin;
     private final long lifetimeNanos;
 
     private static final class Session {
@@ -51,10 +52,14 @@ public final class DashboardSessions {
             || settings.controlPlaneBasicAuthenticationUsersFile().isBlank()) {
             throw new IllegalArgumentException("Dashboard sessions require native TLS Basic authentication and a users file");
         }
-        return new DashboardSessions(origin, Integer.parseInt(System.getProperty("mockserver.dashboardSessionSeconds", "1800")));
+        return new DashboardSessions(origin, Integer.parseInt(System.getProperty("mockserver.dashboardSessionSeconds", "1800")), System.getProperty("mockserver.dashboardDataOrigin"));
     }
 
     DashboardSessions(String origin, int seconds) {
+        this(origin, seconds, null);
+    }
+
+    DashboardSessions(String origin, int seconds, String configuredDataOrigin) {
         URI uri = URI.create(origin);
         if (uri.getHost() == null || uri.getUserInfo() != null || !origin.equals("https://" + uri.getRawAuthority())
             || uri.getPort() == 0 || uri.getPort() > 65535 || seconds < 1 || seconds > 86400) {
@@ -62,7 +67,41 @@ public final class DashboardSessions {
         }
         this.origin = origin;
         this.authority = uri.getRawAuthority();
+        this.dataOrigin = dataOrigin(uri, configuredDataOrigin);
         this.lifetimeNanos = TimeUnit.SECONDS.toNanos(seconds);
+    }
+
+    private static URI dataOrigin(URI admin, String configured) {
+        if (configured == null) {
+            return "admin.localhost".equalsIgnoreCase(admin.getHost()) && admin.getPort() > 0
+                ? URI.create(admin.getPort() == 80 ? "http://localhost" : "http://localhost:" + admin.getPort()) : null;
+        }
+        URI data = URI.create(configured);
+        String host = data.getHost();
+        if (host == null || host.equalsIgnoreCase(admin.getHost()) || host.endsWith(".") || host.contains("%")
+            || data.getRawUserInfo() != null || data.getPort() == 0 || data.getPort() > 65535
+            || !configured.equals(data.getScheme() + "://" + host + (data.getPort() < 0 ? "" : ":" + data.getPort()))
+            || !("https".equals(data.getScheme()) || ("http".equals(data.getScheme())
+                && ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host) || "[::1]".equals(host))))) {
+            throw new IllegalArgumentException("Expected a separate HTTPS data origin without path (HTTP allowed for loopback)");
+        }
+        if (data.getPort() == ("https".equals(data.getScheme()) ? 443 : 80)) {
+            return URI.create(data.getScheme() + "://" + host);
+        }
+        return data;
+    }
+
+    public String dataOrigin() {
+        return dataOrigin == null ? null : dataOrigin.toString();
+    }
+
+    public boolean isDataRequest(HttpRequest request) {
+        if (dataOrigin == null || !Boolean.valueOf("https".equals(dataOrigin.getScheme())).equals(request.isSecure())
+            || !dataOrigin.getRawAuthority().equalsIgnoreCase(CORSOriginPolicy.consistentHost(request.getHeader("Host")))) {
+            return false;
+        }
+        var origins = request.getHeader("Origin");
+        return origins.size() == 1 && origin.equals(origins.get(0));
     }
 
     public String origin() {
