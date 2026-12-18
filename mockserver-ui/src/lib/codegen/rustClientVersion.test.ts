@@ -6,16 +6,15 @@ import { standardToRust } from './rust.ts';
 import { verifyToRust } from '../verificationCodegen.ts';
 import { loadToRust } from '../loadScenarioCodegen.ts';
 
-// The crate's own manifest is the source of truth for the version a Rust snippet should depend on.
+// Node and Vite must both use the Rust compatibility version pinned by this UI.
 function crateMajorVersion(): string {
-  const manifest = readFileSync(resolve(process.cwd(), '..', 'mockserver-client-rust', 'Cargo.toml'), 'utf8');
-  const version = /^version = "(\d+)\.\d+\.\d+"/m.exec(manifest)?.[1];
-  expect(version, 'version line in mockserver-client-rust/Cargo.toml').toBeDefined();
-  return version!;
+  const manifest = JSON.parse(readFileSync(resolve(process.cwd(), 'package.json'), 'utf8'));
+  expect(manifest.rustClientVersion).toMatch(/^\d+\.\d+\.\d+$/);
+  return manifest.rustClientVersion.split('.')[0];
 }
 
 describe('Rust snippets name the current mockserver-client crate', () => {
-  it('requires the major version the crate is published at', () => {
+  it('requires the pinned major version', () => {
     expect(rustClientVersionRequirement()).toBe(crateMajorVersion());
   });
 

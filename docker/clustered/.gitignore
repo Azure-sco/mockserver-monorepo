@@ -1,3 +1,0 @@
-# Build artifacts — generated during image build, not checked in
-mockserver-netty-jar-with-dependencies.jar
-libs/

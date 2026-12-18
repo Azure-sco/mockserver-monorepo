@@ -21,9 +21,7 @@ import { test, expect } from '@playwright/test';
 // disabled, the opened request disappears from the list within 8s of live traffic
 // (`present: false`); with it, the row's viewport top is unchanged to the pixel.
 
-const BASE = process.env.E2E_MS_HOST
-  ? `http://${process.env.E2E_MS_HOST}:${process.env.E2E_MS_PORT || '1080'}`
-  : 'http://127.0.0.1:1084';
+const BASE = `http://${process.env.E2E_MS_HOST || '127.0.0.1'}:${process.env.E2E_MS_PORT || '1084'}`;
 
 // Comfortably past the 100-row panel cap, so the panel is in the steady state a
 // busy server spends effectively all its time in: every push prepends a row and

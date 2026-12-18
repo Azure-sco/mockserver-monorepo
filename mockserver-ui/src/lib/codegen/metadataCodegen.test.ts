@@ -14,7 +14,7 @@ import { standardToRuby } from './ruby';
 import { standardToRust } from './rust';
 
 const fixture = Object.values(
-  import.meta.glob('../../../../test-fixtures/expectations/top_metadata.json', { eager: true, import: 'default' }),
+  import.meta.glob('../../../../mockserver/mockserver-core/src/test/resources/test-fixtures/expectations/top_metadata.json', { eager: true, import: 'default' }),
 )[0] as Record<string, unknown>;
 
 const matcher: StandardMatcher = {

@@ -2,6 +2,7 @@
   "name": "mockserver-ui",
   "version": "0.2.0",
   "private": true,
+  "rustClientVersion": "9.2.0",
   "type": "module",
   "engines": {
     "node": ">=22.22.2 <23.0.0",
@@ -18,12 +19,7 @@
     "test:e2e": "playwright test --config e2e/playwright.config.ts",
     "test:e2e:anchor": "playwright test --config e2e/scroll-anchor.config.ts",
     "lint": "eslint src",
-    "typecheck": "tsc --noEmit",
-    "demo": "bash scripts/launch-with-demo-data.sh",
-    "demo:data": "node scripts/populate-demo-data.mjs",
-    "capture": "bash scripts/launch-with-llm-capture.sh",
-    "screenshots": "node scripts/capture-dashboard-screenshots.mjs",
-    "screenshots:all": "bash scripts/capture-docs-screenshots.sh"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

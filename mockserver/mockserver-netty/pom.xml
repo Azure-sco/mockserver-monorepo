@@ -19,11 +19,7 @@
              parent pom's file-based gate (check-netty-leaks), which fails the build on a leak. -->
         <mockserver.leakArgLine>${mockserver.nettyLeakDetectorArgLine}</mockserver.leakArgLine>
         <mockserver.failIfNoIntegrationTests>true</mockserver.failIfNoIntegrationTests>
-        <!-- Packages of the named CI integration-test shards (see the netty-it-shard-* profiles).
-             Not subpackages: a /**/ include matches nothing in the JUnit Platform fork, which
-             re-applies the pattern, so a subpackage's tests run in netty-it-shard-rest. -->
-        <mockserver.nettyItShard.proxyHttp>org/mockserver/netty/integration/proxy/http</mockserver.nettyItShard.proxyHttp>
-        <mockserver.nettyItShard.mock>org/mockserver/netty/integration/mock</mockserver.nettyItShard.mock>
+        <mockserver.dashboardLocale>zh-CN</mockserver.dashboardLocale>
         <!-- true when the build-ui profile is active: DashboardRealBundleServedIntegrationTest then
              fails, rather than skips, if the built dashboard is missing from the classpath. -->
         <mockserver.dashboardBundleExpected>false</mockserver.dashboardBundleExpected>
@@ -310,37 +306,11 @@
                             <excludes>
                                 <exclude>**/*IntegrationTest.java</exclude>
                                 <exclude>**/DashboardContentLengthCharsetForkTest.java</exclude>
-                                <!-- ConfigurationCallSiteGuardTest scans compiled .class output across
-                                     EVERY reactor module. It must run over a fully-built reactor, but at
-                                     netty's own test phase every module downstream of netty (junit-rule,
-                                     junit-jupiter, spring, async, blob-*, state-infinispan, testcontainers,
-                                     k8s-webhook) is not yet compiled — so running it here would silently
-                                     scan only a subset. It is instead run as a standalone, fail-closed step
-                                     over the built tree via the configuration-callsite-guard execution below
-                                     (invoked from scripts/buildkite_quick_build.sh after `clean install`). -->
-                                <exclude>**/ConfigurationCallSiteGuardTest.java</exclude>
                             </excludes>
                         </configuration>
                     </execution>
-                    <!-- Whole-reactor configuration-reachability guard. Bound to phase `none` so it never
-                         runs during a normal build/test; invoked explicitly AFTER `clean install` populates
-                         every module's target/classes:
-                             ./mvnw -pl mockserver-netty surefire:test@configuration-callsite-guard
-                         See ConfigurationCallSiteGuardTest's "Where this guard runs, and why" javadoc. -->
-                    <execution>
-                        <id>configuration-callsite-guard</id>
-                        <phase>none</phase>
-                        <goals>
-                            <goal>test</goal>
-                        </goals>
-                        <configuration>
-                            <includes>
-                                <include>**/ConfigurationCallSiteGuardTest.java</include>
-                            </includes>
-                            <excludes combine.self="override"/>
-                            <failIfNoTests>true</failIfNoTests>
-                        </configuration>
-                    </execution>
+                    <!-- Netty now depends on every other module. ConfigurationCallSiteGuardTest
+                         runs with the ordinary tests over the fully built reactor. -->
                     <!-- run ONLY the forked-charset guard, in a fresh fork forced to a non-UTF-8
                          default charset (ISO-8859-1). -->
                     <execution>
@@ -403,195 +373,6 @@
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
-            <!-- Expose the RESOLVED path of every dependency as a Maven property
-                 (io.netty:netty-tcnative-boringssl-static:jar -> its local-repo path)
-                 so the stamp execution below can derive the tcnative version from the
-                 exact same (netty-bom governed) resolution as the bundled tcnative
-                 classes. Mirrors mockserver-netty-no-dependencies/pom.xml. -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-dependency-plugin</artifactId>
-                <version>3.11.0</version>
-                <executions>
-                    <execution>
-                        <id>expose-dependency-paths</id>
-                        <phase>initialize</phase>
-                        <goals>
-                            <goal>properties</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-            <!-- Stamp the resolved netty-tcnative version into the project jar
-                 (META-INF/mockserver-tcnative.version) BEFORE maven-jar-plugin and
-                 maven-assembly-plugin run at package. The assembly descriptor unpacks
-                 the project artifact (useProjectArtifact=true), so the stamp is carried
-                 into mockserver-netty-<ver>-jar-with-dependencies.jar.
-
-                 WHY THIS MODULE TOO: the Dockerfiles' default `ARG source=download`
-                 path fetches THIS assembly artifact
-                 (.../mockserver-netty/<ver>/mockserver-netty-<ver>-jar-with-dependencies.jar)
-                 and reads the stamp back to download the exact-matching native .so.
-                 The mockserver-netty-no-dependencies module stamps its own shade output
-                 for the `source=copy` path (release/snapshot/CI); BOTH artifacts must
-                 carry the stamp or the download path derives an empty version and fails
-                 closed. Reuses the same script + resolution so the two can never drift.
-
-                 Never skipped (skip=false, unlike test-bound executions): release and
-                 Docker builds run with -DskipTests and still must produce the stamp. -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>exec-maven-plugin</artifactId>
-                <version>3.6.4</version>
-                <executions>
-                    <execution>
-                        <id>stamp-tcnative-version</id>
-                        <phase>prepare-package</phase>
-                        <goals>
-                            <goal>exec</goal>
-                        </goals>
-                        <configuration>
-                            <skip>false</skip>
-                            <workingDirectory>${basedir}</workingDirectory>
-                            <executable>../mockserver-netty-no-dependencies/src/packaging/stamp-tcnative-version.sh</executable>
-                            <arguments>
-                                <argument>${io.netty:netty-tcnative-boringssl-static:jar}</argument>
-                                <argument>${project.build.outputDirectory}</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
-
-                    <execution>
-
-                        <!-- Fail the build if a slim jar lost its natives. maven-assembly does NOT fail when an
-
-                             <include> matches nothing, so a future netty rename would silently ship a slim jar
-
-                             with no native libraries: it would build, install and start, while epoll fell back
-
-                             to NIO and tcnative to JDK SSL. docker/Dockerfile's jarprep guards its equivalent
-
-                             trim the same way; this keeps the published artifacts from drifting from it. -->
-
-                        <id>assert-slim-jar-natives-x86_64</id>
-
-                        <phase>verify</phase>
-
-                        <goals>
-
-                            <goal>exec</goal>
-
-                        </goals>
-
-                        <configuration>
-
-                            <workingDirectory>${basedir}</workingDirectory>
-
-                            <executable>../mockserver-netty-no-dependencies/src/packaging/assert-slim-jar-natives.sh</executable>
-
-                            <arguments>
-
-                                <argument>${project.build.directory}/${project.build.finalName}-jar-with-dependencies-linux-x86_64.jar</argument>
-
-                                <argument>x86_64</argument>
-
-                            </arguments>
-
-                        </configuration>
-
-                    </execution>
-
-                    <execution>
-
-                        <id>assert-slim-jar-natives-aarch_64</id>
-
-                        <phase>verify</phase>
-
-                        <goals>
-
-                            <goal>exec</goal>
-
-                        </goals>
-
-                        <configuration>
-
-                            <workingDirectory>${basedir}</workingDirectory>
-
-                            <executable>../mockserver-netty-no-dependencies/src/packaging/assert-slim-jar-natives.sh</executable>
-
-                            <arguments>
-
-                                <argument>${project.build.directory}/${project.build.finalName}-jar-with-dependencies-linux-aarch_64.jar</argument>
-
-                                <argument>aarch_64</argument>
-
-                            </arguments>
-
-                        </configuration>
-
-                    </execution>
-
-
-                    <execution>
-
-                        <!-- The other half of the guard above: the http3 classifier is the ONLY artifact that
-
-                             carries the QUIC natives, so nothing else would notice if they vanished. -->
-
-                        <id>assert-http3-jar-natives</id>
-
-                        <phase>verify</phase>
-
-                        <goals>
-
-                            <goal>exec</goal>
-
-                        </goals>
-
-                        <configuration>
-
-                            <workingDirectory>${basedir}</workingDirectory>
-
-                            <executable>../mockserver-netty-no-dependencies/src/packaging/assert-http3-jar-natives.sh</executable>
-
-                            <arguments>
-
-                                <argument>${project.build.directory}/${project.build.finalName}-jar-with-dependencies-http3.jar</argument>
-
-                            </arguments>
-
-                        </configuration>
-
-                    </execution>
-
-
-                    <execution>
-
-                        <!-- The third half of the guard: the DEFAULT jar-with-dependencies is the most-downloaded
-
-                             artifact and the one the Dockerfiles' source=download path fetches, yet nothing asserted
-
-                             its natives. It carries every platform's tcnative and Linux epoll, and NO quiche (that
-
-                             ships in the http3 classifier). A dropped platform native, or a re-added quiche, would
-
-                             build and publish silently. -->
-
-                        <id>assert-default-jar-natives</id>
-                        <phase>verify</phase>
-                        <goals>
-                            <goal>exec</goal>
-                        </goals>
-                        <configuration>
-                            <workingDirectory>${basedir}</workingDirectory>
-                            <executable>../mockserver-netty-no-dependencies/src/packaging/assert-default-jar-natives.sh</executable>
-                            <arguments>
-                                <argument>${project.build.directory}/${project.build.finalName}-jar-with-dependencies.jar</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
             <!-- make jar executable -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -613,31 +394,11 @@
                 <version>3.8.0</version>
                 <configuration>
                     <skipAssembly>${skipAssembly}</skipAssembly>
-                    <tarLongFileMode>posix</tarLongFileMode>
                     <archive>
                         <manifest>
                             <mainClass>org.mockserver.cli.Main</mainClass>
                         </manifest>
                     </archive>
-                    <descriptors>
-                        <descriptor>src/main/assembly/jar-with-dependencies/jar-with-dependencies.xml</descriptor>
-                        <!-- Additive, single-platform slim variants of the fat jar. They are
-                             attached ALONGSIDE the default jar-with-dependencies artifact above
-                             (which stays byte-for-byte unchanged); each keeps only one Linux arch's
-                             netty ELF .so, which removes ~13.2 MiB per jar. (The ~18 MiB figure quoted
-                             elsewhere is the foreign-native cost across a consumer's WHOLE
-                             162-jar resolution, not this one artifact.) Scope was narrowed
-                             deliberately to the two Linux arches (the empty-disk case) - macOS and
-                             Windows are not built here because those developers pull into a warm
-                             local ~/.m2 once. Each extra artifact must additionally be GPG-signed,
-                             staged, published and verified every release. See each descriptor's
-                             header for the filter rationale (kept in sync with docker/Dockerfile's
-                             jarprep stage). -->
-                        <descriptor>src/main/assembly/jar-with-dependencies-linux-x86_64/jar-with-dependencies-linux-x86_64.xml</descriptor>
-                        <descriptor>src/main/assembly/jar-with-dependencies-linux-aarch_64/jar-with-dependencies-linux-aarch_64.xml</descriptor>
-                        <descriptor>src/main/assembly/jar-with-dependencies-http3/jar-with-dependencies-http3.xml</descriptor>
-                        <descriptor>src/main/assembly/brew-tar/brew-tar.xml</descriptor>
-                    </descriptors>
                 </configuration>
                 <executions>
                     <execution>
@@ -645,10 +406,66 @@
                         <goals>
                             <goal>single</goal>
                         </goals>
+                        <configuration>
+                            <descriptors>
+                                <descriptor>src/main/assembly/jar-with-dependencies/jar-with-dependencies.xml</descriptor>
+                            </descriptors>
+                        </configuration>
+                    </execution>
+                    <!-- Http3NativeStartupIntegrationTest exercises the alternative archive. -->
+                    <execution>
+                        <id>http3-integration-archive</id>
+                        <phase>pre-integration-test</phase>
+                        <goals>
+                            <goal>single</goal>
+                        </goals>
+                        <configuration>
+                            <descriptors>
+                                <descriptor>src/main/assembly/jar-with-dependencies-http3/jar-with-dependencies-http3.xml</descriptor>
+                            </descriptors>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>
-            <!-- shaded dependency maven integration tests -->
+            <!-- Check the actual archive after assembly, including on Windows and with -DskipTests. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.6.4</version>
+                <executions>
+                    <execution>
+                        <id>assert-default-jar-natives</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipAssembly}</skip>
+                            <executable>${java.home}/bin/java</executable>
+                            <arguments>
+                                <argument>${project.basedir}/src/packaging/CheckServerJar.java</argument>
+                                <argument>${project.build.directory}/${project.build.finalName}-jar-with-dependencies.jar</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>assert-http3-jar-natives</id>
+                        <phase>pre-integration-test</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipAssembly}</skip>
+                            <executable>${java.home}/bin/java</executable>
+                            <arguments>
+                                <argument>${project.basedir}/src/packaging/CheckServerJar.java</argument>
+                                <argument>${project.build.directory}/${project.build.finalName}-jar-with-dependencies-http3.jar</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Integration test for consumers of the executable jar -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-invoker-plugin</artifactId>
@@ -791,6 +608,9 @@
                                 </goals>
                                 <configuration>
                                     <arguments>run build</arguments>
+                                    <environmentVariables>
+                                        <VITE_MOCKSERVER_DASHBOARD_LOCALE>${mockserver.dashboardLocale}</VITE_MOCKSERVER_DASHBOARD_LOCALE>
+                                    </environmentVariables>
                                 </configuration>
                             </execution>
                         </executions>
@@ -822,78 +642,16 @@
                 </plugins>
             </build>
         </profile>
-        <!-- CI integration-test shards. The reactor build skips this module's integration tests
-             (netty-it-skip) and parallel Buildkite steps run them, one step per netty-it-shard-*
-             profile (.buildkite/scripts/steps/java-netty-it-shard.sh). netty-it-shard-rest
-             excludes exactly the packages the named shards include, so every integration test
-             runs in one shard. To rebalance, change the mockserver.nettyItShard.* patterns. -->
         <profile>
-            <id>netty-it-skip</id>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-failsafe-plugin</artifactId>
-                        <configuration>
-                            <skipITs>true</skipITs>
-                        </configuration>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
-        <profile>
-            <id>netty-it-shard-proxy-http</id>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-failsafe-plugin</artifactId>
-                        <configuration>
-                            <includes combine.self="override">
-                                <include>${mockserver.nettyItShard.proxyHttp}/*IntegrationTest.java</include>
-                            </includes>
-                        </configuration>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
-        <profile>
-            <id>netty-it-shard-mock</id>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-failsafe-plugin</artifactId>
-                        <configuration>
-                            <includes combine.self="override">
-                                <include>${mockserver.nettyItShard.mock}/*IntegrationTest.java</include>
-                            </includes>
-                        </configuration>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
-        <profile>
-            <id>netty-it-shard-rest</id>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-failsafe-plugin</artifactId>
-                        <configuration>
-                            <includes combine.self="override">
-                                <include>**/*IntegrationTest.java</include>
-                            </includes>
-                            <!-- **/*$* restates failsafe's default exclude, which an explicit list replaces -->
-                            <excludes combine.self="override">
-                                <exclude>${mockserver.nettyItShard.proxyHttp}/*IntegrationTest.java</exclude>
-                                <exclude>${mockserver.nettyItShard.mock}/*IntegrationTest.java</exclude>
-                                <exclude>**/*$*</exclude>
-                            </excludes>
-                        </configuration>
-                    </plugin>
-                </plugins>
-            </build>
+            <id>dashboard-locale-from-environment</id>
+            <activation>
+                <property>
+                    <name>env.VITE_MOCKSERVER_DASHBOARD_LOCALE</name>
+                </property>
+            </activation>
+            <properties>
+                <mockserver.dashboardLocale>${env.VITE_MOCKSERVER_DASHBOARD_LOCALE}</mockserver.dashboardLocale>
+            </properties>
         </profile>
     </profiles>
 

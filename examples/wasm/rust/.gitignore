@@ -1,3 +1,0 @@
-# Rust build output — the prebuilt match.wasm is committed separately at the crate root.
-/target
-Cargo.lock

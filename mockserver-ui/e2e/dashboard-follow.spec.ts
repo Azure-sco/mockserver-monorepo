@@ -24,9 +24,7 @@ import { test, expect } from '@playwright/test';
 // None of those can be reproduced without a layout engine. So this test drives the
 // real dashboard, over the real WebSocket, against traffic it generates itself.
 
-const BASE = process.env.E2E_MS_HOST
-  ? `http://${process.env.E2E_MS_HOST}:${process.env.E2E_MS_PORT || '1080'}`
-  : 'http://127.0.0.1:1084';
+const BASE = `http://${process.env.E2E_MS_HOST || '127.0.0.1'}:${process.env.E2E_MS_PORT || '1084'}`;
 
 const SEED_REQUESTS = 160; // past the 100-row cap, so the window is evicting
 const TRAFFIC_INTERVAL_MS = 200;

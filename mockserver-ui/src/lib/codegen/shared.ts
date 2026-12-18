@@ -11,7 +11,7 @@
  */
 
 /** The `mockserver-client` crate requirement Rust snippets name in their Cargo.toml comment: the crate's
- *  major version, set from mockserver-client-rust/Cargo.toml by Vite's `define` or, for the Node-run
+ *  major version, set from mockserver-ui/package.json (rustClientVersion) by Vite's `define` or, for the Node-run
  *  emitter scripts, by scripts/define-build-constants.mjs (see build-constants.ts). */
 export function rustClientVersionRequirement(): string {
   if (typeof __RUST_CLIENT_MAJOR_VERSION__ === 'string') return __RUST_CLIENT_MAJOR_VERSION__;

@@ -150,7 +150,7 @@ public class ConfigurationEnforcementClassificationTest {
         ENFORCEMENT_VERIFIED.put("closestMatchHintEnabled",
             "org.mockserver.mock.action.http.HttpActionHandlerClosestMatchHintTest#whenEnabled_nearMiss_headerNamesExpectationAndField");
         ENFORCEMENT_VERIFIED.put("clusterEnabled",
-            "org.mockserver.state.infinispan.ClusteredTwoNodeTest#expectationWrittenOnNodeAShouldBeVisibleOnNodeB");
+            "org.mockserver.state.StateBackendFactoryTest#shouldWarnWhenClusteredAndDynamicCertificateAuthorityEnabled");
         ENFORCEMENT_VERIFIED.put("clusterSharedTimesEnabled",
             "org.mockserver.mock.RequestMatchersStateBackendTest#clusteredLimitedTimesFallsBackToNodeLocalWhenSharedTimesDisabled");
         ENFORCEMENT_VERIFIED.put("controlPlaneAuditEnabled",
@@ -411,7 +411,6 @@ public class ConfigurationEnforcementClassificationTest {
      * Move an entry out of this set only when its evidence test genuinely moves into {@code mockserver-core}.
      */
     private static final Set<String> CROSS_MODULE_EVIDENCE = new TreeSet<>(java.util.Arrays.asList(
-        "clusterEnabled",
         "dnsEnabled",
         "driftAlertWebhookEnabled",
         "driftSemanticAnalysisEnabled",
@@ -432,7 +431,7 @@ public class ConfigurationEnforcementClassificationTest {
      *
      * <h2>Why this does not just use the classloader</h2>
      * <p>This test runs in {@code mockserver-core}, but several pointers name tests in SIBLING modules
-     * ({@code mockserver-netty}, {@code mockserver-state-infinispan}) which are not on this module's test
+     * ({@code mockserver-netty}) which are not on this module's test
      * classpath. Skipping those on {@link ClassNotFoundException} — as this guard previously did — meant
      * the most valuable pointers, the Layer C end-to-end ones, were NEVER validated: renaming, moving or
      * deleting them left a dangling pointer and the guard still passed green. A control that certifies
@@ -521,8 +520,8 @@ public class ConfigurationEnforcementClassificationTest {
             resolvedFromSource, is(CROSS_MODULE_EVIDENCE));
         assertThat("mockserver-netty evidence must be validated by the source scan",
             modulesProvidingEvidence, hasItem("mockserver-netty"));
-        assertThat("mockserver-state-infinispan evidence must be validated by the source scan",
-            modulesProvidingEvidence, hasItem("mockserver-state-infinispan"));
+        assertThat("the cluster flag must be verified in the built-in state backend",
+            resolvedOnClasspath, hasItem("clusterEnabled"));
     }
 
     private static boolean declaresMethod(Class<?> testClass, String methodName) {

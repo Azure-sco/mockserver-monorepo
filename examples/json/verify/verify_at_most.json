@@ -1,8 +1,0 @@
-{
-  "httpRequest": {
-    "path": "/some/path"
-  },
-  "times": {
-    "atMost": 2
-  }
-}

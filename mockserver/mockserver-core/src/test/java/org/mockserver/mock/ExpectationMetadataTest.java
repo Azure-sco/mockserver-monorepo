@@ -64,7 +64,7 @@ public class ExpectationMetadataTest {
     @Test
     public void theSharedClientFixtureIsAValidExpectationAndRoundTrips() throws Exception {
         // test-fixtures/expectations/top_metadata.json is the corpus every client's fidelity test reads
-        String json = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("../../test-fixtures/expectations/top_metadata.json")), java.nio.charset.StandardCharsets.UTF_8);
+        String json = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/test/resources/test-fixtures/expectations/top_metadata.json")), java.nio.charset.StandardCharsets.UTF_8);
 
         Expectation expectation = serializer.deserialize(json);
 

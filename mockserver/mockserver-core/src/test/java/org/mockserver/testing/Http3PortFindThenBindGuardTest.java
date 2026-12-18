@@ -37,7 +37,7 @@ import static org.mockserver.testing.EphemeralListenerBindGuardTest.testSources;
  * can be taken before the server binds it, and the server then refuses to start.
  * {@code Http3TestServer.startWithHttp3} starts again on another port when that happens; a test that sets
  * {@code http3Port} itself fails as often as its port is taken. So in every module's test sources, and the main
- * sources of the test-support modules and the benchmarks, each {@code findFreeUdpPort}, each {@code http3Port(...)} given anything but
+ * sources of the test-support modules, each {@code findFreeUdpPort}, each {@code http3Port(...)} given anything but
  * {@code 0} outside the arguments of a {@code startWithHttp3(...)} call, and each {@code mockserver.http3Port}
  * or {@code MOCKSERVER_HTTP3_PORT} outside a comment must be counted in {@link #ALLOWED} with a reason.
  *
@@ -92,16 +92,14 @@ public class Http3PortFindThenBindGuardTest {
         allowed("mockserver-netty/DnsPortTakenAfterProbeTest.java", 1,
             "finds a port free on both stacks as the dnsPort another socket then takes just after MockServer's probe"),
         allowed("mockserver-netty/Ipv4UdpLoopbackProbeTest.java", 2,
-            "binds a bare listener on a found port, trying another if it is taken, and finds one nothing listens on"),
-        allowed("mockserver-testcontainers/MockServerContainerConfigTest.java", 1,
-            "asserts a container's environment; nothing binds the port on this host")
+            "binds a bare listener on a found port, trying another if it is taken, and finds one nothing listens on")
     );
 
     @Test
     public void shouldLeaveAFoundUdpPortToTheHttp3Starter() throws IOException {
         List<Path> sources = testSources();
         Set<String> modules = sources.stream().map(EphemeralListenerBindGuardTest::module).collect(Collectors.toCollection(TreeSet::new));
-        assertThat("must scan the netty and test-support sources: " + modules, modules, hasItems("mockserver-netty", "mockserver-integration-testing", "mockserver-testcontainers"));
+        assertThat("must scan the netty and test-support sources: " + modules, modules, hasItems("mockserver-netty", "mockserver-integration-testing", "mockserver-testing"));
         assertThat("must scan a representative source tree", sources.size(), greaterThan(1000));
 
         Map<String, List<String>> offendersByFile = new TreeMap<>();

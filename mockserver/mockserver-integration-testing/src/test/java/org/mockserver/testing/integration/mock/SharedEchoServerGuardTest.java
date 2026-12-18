@@ -172,7 +172,7 @@ public class SharedEchoServerGuardTest {
     @Test
     public void shouldBeTheHeaderTheNettyItShardReportGrepsFor() throws Exception {
         // given
-        Path report = repositoryFile(".buildkite/scripts/steps/java-netty-it-echo-guard-report.sh");
+        Path report = repositoryFile("mockserver/scripts/java-netty-it-echo-guard-report.sh");
 
         // when
         Process process = new ProcessBuilder("bash", report.toString(), "--print-header").redirectErrorStream(true).start();

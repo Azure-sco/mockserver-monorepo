@@ -4,7 +4,7 @@
   libraries for every supported platform.
 
   Use this one only if you set `http3Port`. It is ~11 MiB larger than the default for
-  that reason, and HTTP/3 remains experimental (see docs/code/http3.md). Running the
+  that reason, and HTTP/3 remains experimental. Running the
   default jar with `http3Port` set fails at startup with a message naming this artifact.
 -->
 <assembly xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"

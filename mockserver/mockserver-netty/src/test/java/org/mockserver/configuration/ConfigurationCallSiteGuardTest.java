@@ -78,31 +78,8 @@ import static org.hamcrest.Matchers.is;
  * static store, so a new overload cannot inherit an entry's reason unreviewed while the licensed overload still
  * reads only the static store.
  *
- * <h2>Where this guard runs, and why</h2>
- * <p>The guard scans compiled {@code .class} output in the {@code target/classes} of every module directory
- * under {@code mockserver/} (except {@link #UNSHIPPED_MODULES_EXCLUDED_FROM_SCAN}).
- * That makes its coverage a function of what has been BUILT: a module that has not yet been compiled is
- * silently invisible and the scan passes having proven nothing about it. Because
- * {@code mockserver-junit-rule}, {@code mockserver-junit-jupiter} and every other module downstream of
- * {@code mockserver-netty} in the reactor are not yet compiled during netty's OWN test phase (and under
- * {@code -T} the schedule is by dependency graph, not list order), running this in netty's test phase
- * would quietly scan only netty + its upstreams — exactly the reactor-order-dependent scope this guard
- * now refuses to accept.
- *
- * <p>So this test does NOT run in netty's default test phase (it is excluded there in
- * {@code mockserver-netty/pom.xml}). It runs as a standalone, fail-closed verification over the
- * FULLY-built reactor, via the dedicated surefire execution {@code configuration-callsite-guard},
- * invoked after {@code clean install} in {@code scripts/buildkite_quick_build.sh}:
- *
- * <pre>./mvnw -pl mockserver-netty surefire:test@configuration-callsite-guard</pre>
- *
- * At that point every module's {@code target/classes} exists on disk regardless of build parallelism.
- * {@link #expectedScannedModules()} asserts every module that SHOULD be covered actually was, so an
- * incomplete tree fails loudly instead of narrowing the guard's scope in silence.
- *
- * <p>{@code mockserver-maven-plugin} ships but is outside the reactor, so the quick build never builds
- * it. {@code .buildkite/scripts/steps/maven-plugin-build.sh} runs the guard again after the plugin's
- * {@code verify}, naming it in {@link #EXTRA_EXPECTED_MODULES_PROPERTY} so a missing plugin build fails.
+ * <h2>Coverage</h2>
+ * <p>Scan all compiled modules, verifying the complete reactor was built. Netty is the last module in this reactor.
  *
  * <h2>Maintenance</h2>
  * <p>This guard needs zero per-property and zero per-module maintenance: it discovers the property set,
@@ -128,7 +105,7 @@ public class ConfigurationCallSiteGuardTest {
 
     /**
      * Comma-separated non-reactor modules the run must also have scanned, e.g. {@code
-     * -Dguard.extraExpectedModules=mockserver-maven-plugin}. Surefire passes Maven user properties to
+     * -Dguard.extraExpectedModules=additional-module}. Surefire passes Maven user properties to
      * the test JVM.
      */
     private static final String EXTRA_EXPECTED_MODULES_PROPERTY = "guard.extraExpectedModules";
@@ -148,22 +125,10 @@ public class ConfigurationCallSiteGuardTest {
      */
     private static final Map<String, String> MODULES_WITHOUT_SCANNABLE_MAIN_CLASSES = new TreeMap<>();
 
-    /**
-     * Directories under {@code mockserver/} whose {@code target/classes} is never scanned, each with a
-     * mandatory reason. CI never builds them before the guard runs, so scanning them only when a developer
-     * happens to have built one would make the verdict depend on local state.
-     * {@link #shouldExemptOnlyUnshippedNonReactorModulesFromScan()} asserts each entry is outside the reactor
-     * (so no release build includes it), sets {@code maven.deploy.skip} in its project-level properties, and
-     * is named by no release or image-build path ({@link #RELEASE_PATHS}).
-     */
-    private static final Map<String, String> UNSHIPPED_MODULES_EXCLUDED_FROM_SCAN = new TreeMap<>();
-
-    static {
-        UNSHIPPED_MODULES_EXCLUDED_FROM_SCAN.put("mockserver-benchmark",
-            "on-demand JMH module outside the reactor and not part of any release; its benchmarks deliberately read the "
-                + "static store (e.g. PerRequestConfigResolutionBenchmark measures ConfigurationProperties."
-                + "maxLoggedBodyBytes()) and are not server enforcement sites");
-    }
+    /** These modules must always be present, even if a malformed parent POM hid a module. */
+    private static final Set<String> REQUIRED_MODULES = Set.of(
+        "mockserver-core", "mockserver-netty", "mockserver-client-java",
+        "mockserver-testing", "mockserver-integration-testing", "mockserver-async");
 
     /**
      * Classes that DEFINE the static-store fallback rather than enforcing a value. Their getters are
@@ -240,20 +205,6 @@ public class ConfigurationCallSiteGuardTest {
                 + "only a ClientConfiguration, never a server Configuration, so no Configuration instance can exist "
                 + "here. stopDrainMillis is a server property read best-effort from the client's OWN JVM to size the "
                 + "stop-wait deadline, and is inherently unreachable from a server-side PUT /mockserver/configuration");
-        ALLOWED_STATIC_ONLY_CALL_SITES.put("org.mockserver.junit.MockServerRule#applyDevModeDefault",
-            "JUnit-4 rule test-harness bootstrap that runs BEFORE ClientAndServer.startClientAndServer(...) builds "
-                + "any server, so no Configuration instance exists yet. It deliberately SEEDS the JVM-global static "
-                + "store (ConfigurationProperties.devMode(true)) so a later-constructed ClientAndServer inherits the "
-                + "dev-mode store sizes, then reads devMode/maxLogEntries/maxExpectations back from that same static "
-                + "store ONLY to log the effective sizes it just seeded. These are process-global defaults read at "
-                + "server-construction/store-sizing time, not per-instance server settings, so they are inherently "
-                + "unreachable from a running server's PUT /mockserver/configuration and consulting a Configuration "
-                + "instance here would be wrong (there is none, and the value being set is global by design)");
-        ALLOWED_STATIC_ONLY_CALL_SITES.put("org.mockserver.junit.jupiter.MockServerExtension#applyDevModeDefault",
-            "JUnit-5 extension analogue of MockServerRule#applyDevModeDefault: identical bootstrap that runs before "
-                + "any server/Configuration exists, deliberately seeds the JVM-global dev-mode store sizes into the "
-                + "static store, then reads devMode/maxLogEntries/maxExpectations back solely to log them. Global "
-                + "pre-construction defaults, inherently unreachable from a server-side PUT /mockserver/configuration");
     }
 
     /**
@@ -369,20 +320,16 @@ public class ConfigurationCallSiteGuardTest {
         // legitimately must be skipped it has to earn an explicit, reasoned exemption in
         // MODULES_WITHOUT_SCANNABLE_MAIN_CLASSES, not disappear quietly.
         Set<String> expectedModules = expectedScannedModules();
-        assertThat("could not derive the expected module set from the reactor pom — a parse failure here would "
-                + "let the coverage check pass vacuously", expectedModules.size(), greaterThan(10));
+        assertThat("expected scanned modules must include the complete server reactor: " + expectedModules,
+            expectedModules.containsAll(REQUIRED_MODULES), is(true));
         Set<String> missingModules = new TreeSet<>(expectedModules);
         missingModules.removeAll(scannedModules);
         assertThat("these reactor modules declare main sources but no .class file was found under their "
                 + "<module>/target/classes, "
                 + "so the guard could not scan them and its coverage is INCOMPLETE. This is the defect the guard "
                 + "guards against in itself: a scan whose scope is set by what happens to be built, not by intent. "
-                + "It almost always means the guard ran before these modules were compiled — e.g. in "
-                + "mockserver-netty's own test phase, where every module downstream of netty in the reactor is not "
-                + "yet built. Run it over a FULLY-built reactor (the post-install `surefire:test@configuration-"
-                + "callsite-guard` step), or add a justified exemption to MODULES_WITHOUT_SCANNABLE_MAIN_CLASSES. "
-                + "A module named in -D" + EXTRA_EXPECTED_MODULES_PROPERTY + " must have been built (and not be in "
-                + "UNSHIPPED_MODULES_EXCLUDED_FROM_SCAN). Missing: "
+                + "Run the complete reactor from mockserver/ with ./mvnw test. "
+                + "A module named in -D" + EXTRA_EXPECTED_MODULES_PROPERTY + " must have been built. Missing: "
                 + missingModules,
             missingModules, is(empty()));
         // core and netty are the load-bearing minimum; keep an explicit tripwire in case the derivation
@@ -1162,87 +1109,15 @@ public class ConfigurationCallSiteGuardTest {
         }
     }
 
-    /** Repository paths that build or publish released artifacts; a trailing {@code *} matches a name prefix. */
-    private static final List<String> RELEASE_PATHS = java.util.Arrays.asList("scripts/release", ".buildkite/release*", "docker");
-
     @Test
-    public void shouldExemptOnlyUnshippedNonReactorModulesFromScan() throws Exception {
-        Path root = mockserverRoot();
-        Set<String> reactorModules = reactorModules();
-        assertThat("could not derive the reactor module set", reactorModules.size(), greaterThan(10));
-        List<Path> releaseFiles = releasePathFiles(root.getParent());
-        assertThat("could not find the release and image-build files", releaseFiles.size(), greaterThan(10));
-        for (String module : UNSHIPPED_MODULES_EXCLUDED_FROM_SCAN.keySet()) {
-            Path pom = root.resolve(module).resolve("pom.xml");
-            assertThat("exempt module " + module + " no longer exists — delete its entry", Files.isRegularFile(pom), is(true));
-            assertThat("exempt module " + module + " is a reactor module, so CI builds it and the guard must scan it",
-                reactorModules.contains(module), is(false));
-            assertThat("exempt module " + module + " must set <maven.deploy.skip>true</maven.deploy.skip> in its "
-                    + "project-level <properties> (not in a profile or CDATA), or the guard must scan it",
-                projectLevelProperties(Files.readString(pom, StandardCharsets.UTF_8))
-                    .contains("<maven.deploy.skip>true</maven.deploy.skip>"), is(true));
-            byte[] name = module.getBytes(StandardCharsets.UTF_8);
-            List<String> referencing = new ArrayList<>();
-            for (Path file : releaseFiles) {
-                if (indexOf(Files.readAllBytes(file), name) >= 0) {
-                    referencing.add(root.getParent().relativize(file).toString());
-                }
-            }
-            assertThat("exempt module " + module + " is named by a release or image-build file, so it may ship and the "
-                    + "guard must scan it: " + referencing,
-                referencing, is(empty()));
+    public void shouldIncludeEverySourceModuleInTheReactor() throws IOException {
+        Set<String> declared = reactorModules();
+        assertThat("all required modules must be declared: " + declared, declared.containsAll(REQUIRED_MODULES), is(true));
+        try (Stream<Path> children = Files.list(mockserverRoot())) {
+            Set<String> sources = children.filter(module -> Files.isDirectory(module.resolve("src/main/java")))
+                .map(module -> module.getFileName().toString()).collect(Collectors.toCollection(TreeSet::new));
+            assertThat("all Java modules must be built and scanned without exemptions", expectedScannedModules(), is(sources));
         }
-    }
-
-    /** The project-level {@code <properties>} content, or "" if absent or the pom uses CDATA. */
-    private static String projectLevelProperties(String pom) {
-        String stripped = pom.replaceAll("(?s)<!--.*?-->", "");
-        if (stripped.contains("<![CDATA[")) {
-            return "";
-        }
-        stripped = stripped.replaceAll("(?s)<(profiles|build|reporting)>.*?</\\1>", "");
-        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("(?s)<properties>(.*?)</properties>").matcher(stripped);
-        StringBuilder properties = new StringBuilder();
-        while (matcher.find()) {
-            properties.append(matcher.group(1));
-        }
-        return properties.toString();
-    }
-
-    private static List<Path> releasePathFiles(Path repoRoot) throws IOException {
-        List<Path> files = new ArrayList<>();
-        for (String releasePath : RELEASE_PATHS) {
-            List<Path> roots = new ArrayList<>();
-            if (releasePath.endsWith("*")) {
-                Path parent = repoRoot.resolve(releasePath).getParent();
-                String prefix = Paths.get(releasePath).getFileName().toString().replace("*", "");
-                try (Stream<Path> children = Files.list(parent)) {
-                    children.filter(c -> c.getFileName().toString().startsWith(prefix)).forEach(roots::add);
-                }
-            } else {
-                roots.add(repoRoot.resolve(releasePath));
-            }
-            for (Path releaseRoot : roots) {
-                assertThat("release path " + releaseRoot + " does not exist — update RELEASE_PATHS", Files.exists(releaseRoot), is(true));
-                try (Stream<Path> walk = Files.walk(releaseRoot)) {
-                    walk.filter(Files::isRegularFile).forEach(files::add);
-                }
-            }
-        }
-        return files;
-    }
-
-    private static int indexOf(byte[] haystack, byte[] needle) {
-        outer:
-        for (int i = 0; i <= haystack.length - needle.length; i++) {
-            for (int j = 0; j < needle.length; j++) {
-                if (haystack[i + j] != needle[j]) {
-                    continue outer;
-                }
-            }
-            return i;
-        }
-        return -1;
     }
 
     /**
@@ -1366,13 +1241,11 @@ public class ConfigurationCallSiteGuardTest {
     }
 
     /**
-     * Every {@code <module>/target/classes} directory present under the {@code mockserver/} reactor root,
-     * except those in {@link #UNSHIPPED_MODULES_EXCLUDED_FROM_SCAN}.
+     * Every {@code <module>/target/classes} directory present under the {@code mockserver/} reactor root.
      */
     private static List<Path> moduleClassRoots() throws IOException {
         try (Stream<Path> modules = Files.list(mockserverRoot())) {
             return modules
-                .filter(module -> !UNSHIPPED_MODULES_EXCLUDED_FROM_SCAN.containsKey(module.getFileName().toString()))
                 .map(module -> module.resolve("target/classes"))
                 .filter(Files::isDirectory)
                 .sorted()

@@ -24,7 +24,7 @@ import static org.hamcrest.Matchers.is;
  * OpenAPI specification.
  *
  * <p><strong>Why.</strong> Sixteen implemented endpoints were absent from the specification, and
- * because {@code scripts/collections/generate_collections.py} treats the specification as the single
+ * because clients treat the specification as the single
  * source of truth, they were absent from the published Postman and Bruno collections too, and from
  * any client generated from the spec. Nothing detected this, because nothing compared the routes to
  * the document. {@link OpenApiSpecSyncTest} compares one copy of the spec to the other and
@@ -60,8 +60,8 @@ import static org.hamcrest.Matchers.is;
  */
 public class OpenApiSpecEndpointCoverageTest {
 
-    private static final String WEBSITE_SPEC =
-        "jekyll-www.mock-server.com/mockserver-openapi.yaml";
+    private static final String DOCUMENTED_SPEC =
+        "mockserver/docs/mockserver-openapi.yaml";
 
     private static final String EMBEDDED_SPEC =
         "mockserver/mockserver-core/src/main/resources/org/mockserver/openapi/mock-server-openapi-embedded-model.yaml";
@@ -120,9 +120,8 @@ public class OpenApiSpecEndpointCoverageTest {
             "the server dispatches control-plane routes the OpenAPI spec does not describe, so they are"
                 + " missing from the published spec, from the SwaggerHub upload, and from the generated"
                 + " Postman and Bruno collections (which are derived from the spec):\n  " + undocumented
-                + "\n\nDocument each under `paths` in " + WEBSITE_SPEC + ", copy the file over "
-                + EMBEDDED_SPEC + " so OpenApiSpecSyncTest still passes, then regenerate the collections"
-                + " with `python3 scripts/collections/generate_collections.py`."
+                + "\n\nDocument each under `paths` in " + DOCUMENTED_SPEC + ", copy the file over "
+                + EMBEDDED_SPEC + " so OpenApiSpecSyncTest still passes."
                 + "\n\nVerify each signature against the handler rather than transcribing it - a"
                 + " signature documented WRONGLY is worse than one omitted, and this repo has shipped"
                 + " exactly that before (HttpChaosProfile.connectionDrop was documented, existed nowhere"
@@ -149,7 +148,7 @@ public class OpenApiSpecEndpointCoverageTest {
     }
 
     private static JsonNode specPaths() throws Exception {
-        Path spec = locateRepositoryRoot().toPath().resolve(WEBSITE_SPEC);
+        Path spec = locateRepositoryRoot().toPath().resolve(DOCUMENTED_SPEC);
         assertThat("OpenAPI spec is missing - expected at " + spec, Files.exists(spec), is(true));
         JsonNode paths = new ObjectMapper(new YAMLFactory())
             .readTree(Files.readAllBytes(spec)).path("paths");

@@ -32,7 +32,7 @@ import static org.hamcrest.Matchers.is;
  * <p>On macOS a default (dual-stack) socket bound to port 0, or to {@code 0.0.0.0} port 0, can be given a port
  * another process already listens on at 127.0.0.1; connections a test then makes to {@code 127.0.0.1:port} reach
  * that process. A socket bound to {@code 127.0.0.1}, or one of the IPv4 family, never is. So in every module's test
- * sources, and the main sources of the test-support modules and the benchmarks, each bind of port 0 on every address
+ * sources, and the main sources of the test-support modules, each bind of port 0 on every address
  * must be on an IPv4 socket or be listed in {@link #ALLOWED} with a reason: {@code .bind(0)}, {@code .bind(null)},
  * a bootstrap's {@code .localAddress(0)}, Netty's {@code bind("0.0.0.0", 0)}, {@code new ServerSocket(0)},
  * {@code createServerSocket(0)}, {@code new InetSocketAddress(0)} or with a wildcard host ({@code "0.0.0.0"},
@@ -57,8 +57,8 @@ public class EphemeralListenerBindGuardTest {
 
     static final Path MODULES_ROOT = Paths.get("..");
 
-    // modules whose main sources are scanned too: test support, and benchmarks that run a client and server together
-    private static final Set<String> MAIN_SOURCE_MODULES = Set.of("mockserver-testing", "mockserver-integration-testing", "mockserver-benchmark");
+    // modules whose main sources are scanned too: test support
+    private static final Set<String> MAIN_SOURCE_MODULES = Set.of("mockserver-testing", "mockserver-integration-testing");
 
     // a constructor may be written with its package, as in new java.net.ServerSocket(0)
     private static final String QUALIFIER = "(?:\\w++\\.)*+";
@@ -123,8 +123,8 @@ public class EphemeralListenerBindGuardTest {
     public void shouldNotBindADualStackSocketToPortZeroInTestCode() throws IOException {
         List<Path> sources = testSources();
         Set<String> modules = sources.stream().map(EphemeralListenerBindGuardTest::module).collect(Collectors.toCollection(TreeSet::new));
-        assertThat("must scan the core, netty, test-support and benchmark sources: " + modules, modules,
-            hasItems("mockserver-core", "mockserver-netty", "mockserver-integration-testing", "mockserver-benchmark"));
+        assertThat("must scan the core, netty and test-support sources: " + modules, modules,
+            hasItems("mockserver-core", "mockserver-netty", "mockserver-integration-testing", "mockserver-testing"));
         assertThat("must scan a representative source tree", sources.size(), greaterThan(1000));
 
         Scan scan = scan(sources, ALLOWED, "ALLOWED");

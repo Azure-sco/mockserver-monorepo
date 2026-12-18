@@ -11,7 +11,7 @@
  *  1. BYTE-IDENTITY — each combo reproduces the committed pythonGolden fixture.
  *  2. STRUCTURE / COVERAGE — every top-level wire key the composer can emit maps
  *     to a typed keyword argument (no raw-dict passthrough remains; no from_dict).
- *  3. EXECUTION EQUIVALENCE (gated on a local python3 + the in-repo client) — the
+ *  3. EXECUTION EQUIVALENCE (gated on a local python3 + the optional upstream SDK checkout) — the
  *     generated snippet, executed against `mockserver-client-python`, reconstructs
  *     via `.to_dict()` the SAME expectation the JSON tab (buildExpectationJson)
  *     produces. This is the strongest proof: it runs the real client model.
@@ -146,8 +146,8 @@ function pythonAvailable(): boolean {
   }
 }
 
-const REPO_ROOT = resolve(process.cwd(), '..');
-const CLIENT_DIR = join(REPO_ROOT, 'mockserver-client-python');
+const SDK_ROOT = resolve(process.env.MOCKSERVER_SDK_ROOT || '..');
+const CLIENT_DIR = join(SDK_ROOT, 'mockserver-client-python');
 const CAN_EXECUTE = pythonAvailable() && existsSync(join(CLIENT_DIR, 'mockserver', '__init__.py'));
 
 // Executes every generated snippet against the real client, captures the upserted

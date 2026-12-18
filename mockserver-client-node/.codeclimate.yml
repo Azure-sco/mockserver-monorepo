@@ -1,8 +1,0 @@
-exclude_patterns:
-- "dist/"
-- "**/node_modules/"
-- "examples/"
-- "scripts/"
-- "test/"
-- "Gruntfile.js"
-

@@ -305,7 +305,7 @@ public class RequestMatcherBodyDateTimeComparisonTest {
 
     // the cross-language fidelity fixtures every client round-trips; the server must accept them as written
     private static String fixture(String name) throws java.io.IOException {
-        return new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("../../test-fixtures/expectations/" + name)), java.nio.charset.StandardCharsets.UTF_8);
+        return new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/test/resources/test-fixtures/expectations/" + name)), java.nio.charset.StandardCharsets.UTF_8);
     }
 
     private static Expectation deserialize(String body) {

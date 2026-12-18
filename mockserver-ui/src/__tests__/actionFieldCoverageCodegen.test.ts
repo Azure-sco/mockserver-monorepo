@@ -124,9 +124,9 @@ describe('a field no client model knows is never dropped silently', () => {
 // Execution against the real Python and Ruby client models (gated on the toolchain).
 // ---------------------------------------------------------------------------
 
-const REPO_ROOT = resolve(process.cwd(), '..');
-const PYTHON_CLIENT = join(REPO_ROOT, 'mockserver-client-python');
-const RUBY_CLIENT = join(REPO_ROOT, 'mockserver-client-ruby');
+const SDK_ROOT = resolve(process.env.MOCKSERVER_SDK_ROOT || '..');
+const PYTHON_CLIENT = join(SDK_ROOT, 'mockserver-client-python');
+const RUBY_CLIENT = join(SDK_ROOT, 'mockserver-client-ruby');
 
 function available(cmd: string): boolean {
   try {

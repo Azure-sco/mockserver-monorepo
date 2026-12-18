@@ -1,4 +1,4 @@
-// Boot a REAL MockServer (the runnable netty "no-dependencies" JAR) for the
+// Boot a REAL MockServer (the executable Netty JAR) for the
 // Playwright end-to-end suite. The JAR serves the freshly-built dashboard from
 // `/mockserver/dashboard/` on the SAME origin as its control plane and the
 // `/_mockserver_ui_websocket` live feed, so the e2e tests drive the actual
@@ -19,7 +19,7 @@
 //              "upstream" for the library / verify tests, a server without SLO
 //              tracking, and the server with metrics on for the Metrics view.
 //
-// The JAR is located newest-first under mockserver-netty-no-dependencies/target.
+// The JAR is located newest-first under mockserver-netty/target.
 // If none exists the main role builds it with Maven (the `build-ui` profile
 // bundles the current UI source into the JAR); Playwright starts the web servers
 // in order, so the secondary role finds the jar the main role built. In CI the
@@ -45,7 +45,7 @@ import { dirname, join, resolve } from 'node:path';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const uiDir = resolve(__dirname, '..');
 const repoRoot = resolve(uiDir, '..');
-const targetDir = join(repoRoot, 'mockserver', 'mockserver-netty-no-dependencies', 'target');
+const targetDir = join(repoRoot, 'mockserver', 'mockserver-netty', 'target');
 
 const ROLES = {
   main: {
@@ -80,14 +80,7 @@ function findJar() {
   }
   if (!existsSync(targetDir)) return null;
   const candidates = readdirSync(targetDir)
-    .filter(
-      (f) =>
-        f.startsWith('mockserver-netty-no-dependencies-') &&
-        f.endsWith('.jar') &&
-        !f.includes('-sources') &&
-        !f.includes('-javadoc') &&
-        !f.startsWith('original-'),
-    )
+    .filter((f) => f.startsWith('mockserver-netty-') && f.endsWith('-jar-with-dependencies.jar'))
     .map((f) => join(targetDir, f))
     .map((p) => ({ p, mtime: statSync(p).mtimeMs }))
     .sort((a, b) => b.mtime - a.mtime);
@@ -96,12 +89,14 @@ function findJar() {
 
 function buildJar() {
   console.error(
-    '[e2e] No runnable MockServer JAR found — building it (mvnw install -pl mockserver-netty-no-dependencies -am -DskipTests). This can take a few minutes…',
+    '[e2e] No runnable MockServer JAR found — building it (mvnw package -pl mockserver-netty -am -DskipTests). This can take a few minutes…',
   );
-  const mvnw = join(repoRoot, 'mockserver', 'mvnw');
+  const windows = process.platform === 'win32';
+  const mvnw = windows ? 'cmd.exe' : join(repoRoot, 'mockserver', 'mvnw');
+  const wrapper = windows ? ['/d', '/c', 'mvnw.cmd'] : [];
   const result = spawnSync(
     mvnw,
-    ['install', '-DskipTests', '-pl', 'mockserver-netty-no-dependencies', '-am', '-q'],
+    [...wrapper, 'package', '-Dmockserver.dashboardLocale=en', '-DskipTests', '-pl', 'mockserver-netty', '-am', '-q'],
     { cwd: join(repoRoot, 'mockserver'), stdio: ['ignore', 'inherit', 'inherit'] },
   );
   if (result.status !== 0) {
@@ -133,7 +128,7 @@ const cwd = mkdtempSync(join(tmpdir(), `mockserver-e2e-${roleName}-`));
 mkdirSync(join(cwd, '.tmp'));
 const child = spawn(
   process.env.E2E_JAVA || 'java',
-  [...role.jvmArgs, '-jar', jar, '-serverPort', role.port, '-logLevel', role.logLevel],
+  [...role.jvmArgs, '-Dmockserver.localBoundIP=127.0.0.1', '-jar', jar, '-serverPort', role.port, '-logLevel', role.logLevel],
   { stdio: ['ignore', out, out], cwd },
 );
 

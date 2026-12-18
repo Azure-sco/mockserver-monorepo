@@ -26,7 +26,7 @@ import {
   parseMatcherKeyValueLines,
 } from '../lib/matcherValue';
 
-const fixtureModules = import.meta.glob('../../../test-fixtures/expectations/matcher_request_date_time.json', {
+const fixtureModules = import.meta.glob('../../../mockserver/mockserver-core/src/test/resources/test-fixtures/expectations/matcher_request_date_time.json', {
   eager: true,
   import: 'default',
 }) as Record<string, Record<string, unknown>>;

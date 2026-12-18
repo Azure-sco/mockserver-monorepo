@@ -491,7 +491,7 @@ test('E2E-LIB-3 the WASM Modules tab explains that WASM is disabled instead of a
 const LIB_GREETER_DESC_B64 = 'Cu0BChBsaWJncmVldGVyLnByb3RvEgZlMmVsaWIiIgoMSGVsbG9SZXF1ZXN0EhIKBG5hbWUYASABKAlSBG5hbWUiJgoKSGVsbG9SZXBseRIYCgdtZXNzYWdlGAEgASgJUgdtZXNzYWdlMn0KCkxpYkdyZWV0ZXISNAoIU2F5SGVsbG8SFC5lMmVsaWIuSGVsbG9SZXF1ZXN0GhIuZTJlbGliLkhlbGxvUmVwbHkSOQoLU3RyZWFtSGVsbG8SFC5lMmVsaWIuSGVsbG9SZXF1ZXN0GhIuZTJlbGliLkhlbGxvUmVwbHkwAWIGcHJvdG8z';
 
 // The prebuilt example module: matches POST /orders with header X-Tenant: acme.
-const WASM_MODULE_PATH = fileURLToPath(new URL('../../examples/wasm/rust-request/match-request.wasm', import.meta.url));
+const WASM_MODULE_PATH = fileURLToPath(new URL('../../mockserver/mockserver-core/src/test/resources/org/mockserver/wasm/match-request.wasm', import.meta.url));
 
 test('WASM modules: upload, dry-run test, and delete a module', async ({ page, request }) => {
   const name = `lib-wasm-${Date.now()}`;

@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 // Meta-test / coverage gate for the cross-language client round-trip fidelity fixtures.
 //
-// It asserts that the canonical fixture set at repo-root test-fixtures/expectations/*.json
+// It asserts that the canonical fixture set at repo-root mockserver/mockserver-core/src/test/resources/test-fixtures/expectations/*.json
 // collectively EXERCISES every server + composer feature dimension:
 //   1. every top-level key in the server Expectation JSON schema (expectation.json),
 //   2. every ACTION_FAMILY_KEYS member (the mutually-exclusive action/response slot),
@@ -26,7 +26,7 @@ import {
 const MANIFEST = 'known-gaps.json';
 
 // Eager glob of every fixture JSON (each module's default export is the parsed object).
-const fixtureModules = import.meta.glob('../../../test-fixtures/expectations/*.json', {
+const fixtureModules = import.meta.glob('../../../mockserver/mockserver-core/src/test/resources/test-fixtures/expectations/*.json', {
   eager: true,
   import: 'default',
 }) as Record<string, Record<string, unknown>>;

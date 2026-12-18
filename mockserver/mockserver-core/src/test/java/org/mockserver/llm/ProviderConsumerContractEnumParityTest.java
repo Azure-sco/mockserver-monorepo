@@ -34,17 +34,17 @@ import static org.hamcrest.Matchers.notNullValue;
  *
  * <ul>
  *   <li>the published OpenAPI specification —
- *       {@code jekyll-www.mock-server.com/mockserver-openapi.yaml} — from which SwaggerHub, the
+ *       {@code mockserver/docs/mockserver-openapi.yaml} — from which SwaggerHub, the
  *       Postman/Bruno collections, and generated clients are produced; and</li>
  *   <li>the Node client's hand-maintained type declarations —
- *       {@code mockserver-client-node/mockServer.d.ts} — whose {@code LlmProvider} union is what a
+ *       {@code mockserver-ui/test-fixtures/node/mockServer.d.ts} — whose {@code LlmProvider} union is what a
  *       TypeScript user is allowed to type.</li>
  * </ul>
  *
  * <p>A provider added to {@link Provider} and to every server-side registration point, but not to
  * these two files, is fully functional on the server and simultaneously absent from the published
  * contract, and <em>nothing failed</em>: the internal-schema test above does not read these files,
- * and the Node drift test ({@code mockserver-client-node/test/no_proxy/generated_types_drift_test.js})
+ * and the upstream Node drift test
  * compares the {@code .d.ts} only against the OpenAPI spec — so when both drifted from the server
  * enum together, they still agreed with each other and the gate stayed green. This test removes that
  * blind spot by driving both consumer artefacts from the one authority, the compiled {@link Provider}
@@ -72,14 +72,14 @@ public class ProviderConsumerContractEnumParityTest {
      * from; it is kept byte-identical to the jar-embedded copy by
      * {@code org.mockserver.openapi.OpenApiSpecSyncTest}.
      */
-    private static final String WEBSITE_SPEC = "jekyll-www.mock-server.com/mockserver-openapi.yaml";
+    private static final String DOCUMENTED_SPEC = "mockserver/docs/mockserver-openapi.yaml";
 
     /** The other, byte-identical copy — named in fix instructions because both must be kept in step. */
     private static final String EMBEDDED_SPEC =
         "mockserver/mockserver-core/src/main/resources/org/mockserver/openapi/mock-server-openapi-embedded-model.yaml";
 
     /** The Node client's hand-maintained server-model type declarations. */
-    private static final String NODE_DTS = "mockserver-client-node/mockServer.d.ts";
+    private static final String NODE_DTS = "mockserver-ui/test-fixtures/node/mockServer.d.ts";
 
     // ----------------------------------------------------------------------------------------------
     // Published OpenAPI spec: components.schemas.HttpLlmResponse.properties.provider.enum
@@ -96,13 +96,13 @@ public class ProviderConsumerContractEnumParityTest {
 
         assertThat(
             "Provider constant(s) missing from the published OpenAPI provider enum: " + missingFromSpec + ".\n"
-                + "  File:   " + WEBSITE_SPEC + "\n"
+                + "  File:   " + DOCUMENTED_SPEC + "\n"
                 + "  Where:  components.schemas.HttpLlmResponse.properties.provider.enum\n"
                 + "  Why it matters: this spec is what SwaggerHub, the Postman/Bruno collections and the\n"
                 + "                  generated clients are built from, so a provider absent from it is\n"
                 + "                  invisible to every consumer even though the server supports it.\n"
                 + "  Fix:    add each listed value to that enum in BOTH byte-identical copies of the spec -\n"
-                + "          " + WEBSITE_SPEC + "\n"
+                + "          " + DOCUMENTED_SPEC + "\n"
                 + "          and " + EMBEDDED_SPEC + " (see OpenApiSpecSyncTest).",
             missingFromSpec, is(empty())
         );
@@ -118,10 +118,10 @@ public class ProviderConsumerContractEnumParityTest {
         assertThat(
             "Value(s) in the published OpenAPI provider enum with no matching Provider constant: "
                 + unknownToTheServer + ".\n"
-                + "  File:   " + WEBSITE_SPEC + " (components.schemas.HttpLlmResponse.properties.provider.enum)\n"
+                + "  File:   " + DOCUMENTED_SPEC + " (components.schemas.HttpLlmResponse.properties.provider.enum)\n"
                 + "  Why it matters: the spec promises a provider the server cannot serve; an expectation\n"
                 + "                  naming it is rejected at runtime.\n"
-                + "  Fix:    remove each listed value from that enum in BOTH copies of the spec (" + WEBSITE_SPEC
+                + "  Fix:    remove each listed value from that enum in BOTH copies of the spec (" + DOCUMENTED_SPEC
                 + " and " + EMBEDDED_SPEC + "), or add it as a constant to org.mockserver.model.Provider.",
             unknownToTheServer, is(empty())
         );
@@ -174,7 +174,7 @@ public class ProviderConsumerContractEnumParityTest {
     // ----------------------------------------------------------------------------------------------
 
     private static Set<String> openApiProviderEnum() throws Exception {
-        Path spec = repositoryRoot().resolve(WEBSITE_SPEC);
+        Path spec = repositoryRoot().resolve(DOCUMENTED_SPEC);
         assertThat("published OpenAPI spec is missing - expected at " + spec, Files.exists(spec), is(true));
 
         JsonNode root = new ObjectMapper(new YAMLFactory()).readTree(spec.toFile());
@@ -182,7 +182,7 @@ public class ProviderConsumerContractEnumParityTest {
             .path("components").path("schemas").path("HttpLlmResponse")
             .path("properties").path("provider").path("enum");
         assertThat(
-            "components.schemas.HttpLlmResponse.properties.provider.enum not found in " + WEBSITE_SPEC
+            "components.schemas.HttpLlmResponse.properties.provider.enum not found in " + DOCUMENTED_SPEC
                 + " - the spec structure changed and this parity test can no longer find the provider enum",
             enumNode.isArray() ? enumNode : null, notNullValue());
 
@@ -193,7 +193,7 @@ public class ProviderConsumerContractEnumParityTest {
         // comparing two empty sets; the paired direction-A test would still catch
         // it, but a parity gate should not depend on its sibling to fail closed.
         assertThat(
-            "no provider values parsed from " + WEBSITE_SPEC
+            "no provider values parsed from " + DOCUMENTED_SPEC
                 + " - the enum is present but empty, so this parity test is comparing against nothing",
             values.isEmpty(), is(false));
         return values;
@@ -228,13 +228,13 @@ public class ProviderConsumerContractEnumParityTest {
     private static Path repositoryRoot() {
         File current = new File(System.getProperty("user.dir")).getAbsoluteFile();
         while (current != null) {
-            if (new File(current, WEBSITE_SPEC).isFile()) {
+            if (new File(current, DOCUMENTED_SPEC).isFile()) {
                 return current.toPath();
             }
             current = current.getParentFile();
         }
         throw new IllegalStateException(
             "could not locate the repository root by walking up from user.dir="
-                + System.getProperty("user.dir") + " looking for marker '" + WEBSITE_SPEC + "'");
+                + System.getProperty("user.dir") + " looking for marker '" + DOCUMENTED_SPEC + "'");
     }
 }

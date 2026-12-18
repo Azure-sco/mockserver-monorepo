@@ -28,6 +28,21 @@ const PORT = process.env.E2E_MS_PORT || '1084';
 const BASE_ORIGIN = `http://${HOST}:${PORT}`;
 const EXTERNAL_SERVER = process.env.E2E_EXTERNAL_SERVER === '1';
 
+// These destructive tests reset every configured server. Only disposable loopback targets are valid.
+function requireLocalTestOrigin(value: string) {
+  const url = new URL(value);
+  if (!['127.0.0.1', 'localhost'].includes(url.hostname) || !['http:', 'https:'].includes(url.protocol)
+      || !url.port || url.port === '1080' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('Use a dedicated loopback test server on a port other than 1080.');
+  }
+}
+requireLocalTestOrigin(BASE_ORIGIN);
+requireLocalTestOrigin(`http://${process.env.E2E_UPSTREAM_HOST || HOST}:${process.env.E2E_UPSTREAM_PORT || '1114'}`);
+requireLocalTestOrigin(`http://127.0.0.1:${process.env.E2E_MS_PRESSURE_PORT || '1116'}`);
+for (const value of [process.env.E2E_MS_PRESSURE_ORIGIN, process.env.E2E_METRICS_ORIGIN]) {
+  if (value) requireLocalTestOrigin(value);
+}
+
 const config: PlaywrightTestConfig = {
   testDir: '.',
   testMatch: '**/*.spec.ts',
@@ -87,7 +102,7 @@ if (!EXTERNAL_SERVER) {
       // Generous: locally the JAR may need a Maven build on first run. In CI the
       // pipeline builds it first, so boot is just a JVM start.
       timeout: 300_000,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       stdout: 'pipe',
       stderr: 'pipe',
     },
@@ -95,7 +110,7 @@ if (!EXTERNAL_SERVER) {
       command: 'node start-mockserver.mjs secondary',
       url: `http://127.0.0.1:${UPSTREAM_PORT}/mockserver/dashboard/`,
       timeout: 120_000,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       stdout: 'pipe',
       stderr: 'pipe',
     },

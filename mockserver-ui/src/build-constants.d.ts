@@ -1,4 +1,4 @@
 // Values Vite's `define` injects at build time (vite.config.ts and vitest.config.ts).
 
-/** The Rust client crate's major version, read from mockserver-client-rust/Cargo.toml. */
+/** The Rust client crate's major version, read from mockserver-ui/package.json (rustClientVersion). */
 declare const __RUST_CLIENT_MAJOR_VERSION__: string;

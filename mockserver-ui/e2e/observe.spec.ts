@@ -2,6 +2,8 @@ import { test, expect, type APIRequestContext, type Page, type Locator } from '@
 import { requireOrSkip } from './ci-guard';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -758,7 +760,6 @@ function findJar(): string | null {
   if (process.env.E2E_MS_JAR && existsSync(process.env.E2E_MS_JAR)) return process.env.E2E_MS_JAR;
   const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
   const dirs: Array<[string, RegExp]> = [
-    [join(repoRoot, 'mockserver', 'mockserver-netty-no-dependencies', 'target'), /^mockserver-netty-no-dependencies-.*\.jar$/],
     [join(repoRoot, 'mockserver', 'mockserver-netty', 'target'), /^mockserver-netty-.*-jar-with-dependencies\.jar$/],
   ];
   for (const [dir, pattern] of dirs) {
@@ -782,15 +783,19 @@ test.describe('Log pressure (OBS)', () => {
     const jar = findJar();
     requireOrSkip(jar !== null, 'no runnable MockServer jar to boot the log-pressure server, and E2E_MS_PRESSURE_ORIGIN is unset');
     pressureOrigin = `http://127.0.0.1:${PRESSURE_PORT}`;
+    // Never let an occupied pressure-test port redirect reset to another instance.
+    const probe = createServer().listen(Number(PRESSURE_PORT), '127.0.0.1');
+    await once(probe, 'listening');
+    await new Promise<void>((resolve, reject) => probe.close(err => err ? reject(err) : resolve()));
     child = spawn(
       process.env.E2E_JAVA || 'java',
-      ['-Xmx256m', '-Dmockserver.metricsEnabled=true', '-Dmockserver.maxLogEntries=50', '-jar', jar!, '-serverPort', PRESSURE_PORT, '-logLevel', 'INFO'],
+      ['-Xmx256m', '-Dmockserver.localBoundIP=127.0.0.1', '-Dmockserver.metricsEnabled=true', '-Dmockserver.maxLogEntries=50', '-jar', jar!, '-serverPort', PRESSURE_PORT, '-logLevel', 'INFO'],
       { stdio: 'ignore', cwd: mkdtempSync(join(tmpdir(), 'mockserver-e2e-obs-')) },
     );
     const api = await playwright.request.newContext();
     try {
       await expect
-        .poll(async () => (await api.put(`${pressureOrigin}/mockserver/status`).catch(() => null))?.status() ?? 0, { timeout: 90_000 })
+        .poll(async () => child?.exitCode !== null || child.signalCode !== null ? 0 : (await api.put(`${pressureOrigin}/mockserver/status`).catch(() => null))?.status() ?? 0, { timeout: 90_000 })
         .toBe(200);
     } finally {
       await api.dispose();

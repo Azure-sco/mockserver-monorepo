@@ -58,8 +58,8 @@ import static org.hamcrest.Matchers.is;
  */
 public class OpenApiSpecExpectationSchemaTest {
 
-    private static final String WEBSITE_SPEC =
-        "jekyll-www.mock-server.com/mockserver-openapi.yaml";
+    private static final String DOCUMENTED_SPEC =
+        "mockserver/docs/mockserver-openapi.yaml";
 
     /**
      * Marker used to locate the repository root — see {@link OpenApiSpecSyncTest}.
@@ -98,9 +98,8 @@ public class OpenApiSpecExpectationSchemaTest {
                 + " smaller API than MockServer implements, and a generated client cannot express these"
                 + " actions:\n  " + undocumented
                 + "\n\nDeclare each under components.schemas.Expectation.properties in "
-                + WEBSITE_SPEC + ", copy the file over " + EMBEDDED_SPEC
-                + " so OpenApiSpecSyncTest still passes, then regenerate the collections with"
-                + " `python3 scripts/collections/generate_collections.py`."
+                + DOCUMENTED_SPEC + ", copy the file over " + EMBEDDED_SPEC
+                + " so OpenApiSpecSyncTest still passes."
                 + "\n\n  ExpectationDTO properties (" + javaProperties.size() + "): " + new TreeSet<>(javaProperties)
                 + "\n  spec properties (" + schemaProperties.size() + "): " + new TreeSet<>(schemaProperties),
             undocumented, is(java.util.Collections.<String>emptySet()));
@@ -120,7 +119,7 @@ public class OpenApiSpecExpectationSchemaTest {
                 + " a user following the documentation — or a client generated from it — sets a property"
                 + " the server silently ignores:\n  " + unimplemented
                 + "\n\nEither implement them or remove them from components.schemas.Expectation in "
-                + WEBSITE_SPEC + " (and the embedded copy).",
+                + DOCUMENTED_SPEC + " (and the embedded copy).",
             unimplemented, is(java.util.Collections.<String>emptySet()));
     }
 
@@ -143,7 +142,7 @@ public class OpenApiSpecExpectationSchemaTest {
     }
 
     private static Set<String> expectationSchemaProperties() throws Exception {
-        Path spec = locateRepositoryRoot().toPath().resolve(WEBSITE_SPEC);
+        Path spec = locateRepositoryRoot().toPath().resolve(DOCUMENTED_SPEC);
         assertThat("OpenAPI spec is missing - expected at " + spec, Files.exists(spec), is(true));
 
         JsonNode root = new ObjectMapper(new YAMLFactory()).readTree(Files.readAllBytes(spec));

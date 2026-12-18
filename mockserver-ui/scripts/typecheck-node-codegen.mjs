@@ -7,7 +7,7 @@
 // would violate (e.g. a renamed/removed Expectation field) — the generated code
 // would ship type-broken silently. This helper compiles each emitted literal as
 // `const _n: Expectation = <literal>;` against the REAL client type
-// (../mockserver-client-node/mockServer.d.ts) with a strict `tsc`, so node.test.ts
+// (test-fixtures/node/mockServer.d.ts) with a strict `tsc`, so node.test.ts
 // can assert the whole matrix typechecks (and a bogus key is rejected).
 //
 // WHY A SCRIPT (not inline in the vitest test): the mechanics need node:fs /
@@ -24,9 +24,9 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve, relative, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const tscBin = resolve(here, '../node_modules/.bin/tsc');
+const tscBin = resolve(here, '../node_modules/typescript/bin/tsc');
 // The client's generated types (self-contained — the file has no imports of its own).
-const clientDts = resolve(here, '../../mockserver-client-node/mockServer');
+const clientDts = resolve(here, '../test-fixtures/node/mockServer');
 const scratchDir = resolve(here, '../../.tmp/node-typecheck');
 
 /**
@@ -47,12 +47,13 @@ export function typecheckExpectationLiterals(fileName, literals) {
   writeFileSync(file, `import type { Expectation } from '${importPath}';\n\n${body}\n`);
   try {
     execFileSync(
-      tscBin,
-      ['--noEmit', '--strict', '--skipLibCheck', '--module', 'esnext', '--moduleResolution', 'bundler', '--ignoreConfig', file],
+      process.execPath,
+      [tscBin, '--noEmit', '--strict', '--skipLibCheck', '--module', 'esnext', '--moduleResolution', 'bundler', '--ignoreConfig', file],
       { encoding: 'utf8', stdio: 'pipe' },
     );
     return { ok: true, output: '' };
   } catch (err) {
+    if (err.status == null) throw err;
     return { ok: false, output: `${err.stdout ?? ''}${err.stderr ?? ''}` };
   }
 }

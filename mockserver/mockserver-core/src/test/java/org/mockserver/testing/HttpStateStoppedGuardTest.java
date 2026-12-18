@@ -80,14 +80,8 @@ public class HttpStateStoppedGuardTest {
             "returned by a helper into the log field, which the @After method stops")),
         Map.entry("mockserver-core/MetricsTest.java", new Allowed(1,
             "returned by a helper; each test stops the event log it gets from it in a finally block")),
-        Map.entry("mockserver-benchmark/EventLogQueryDropProof.java", new Allowed(1,
-            "returned by a helper; each scenario stops the event log it gets from it in a finally block")),
         Map.entry("mockserver-netty/DashboardWebSocketHandlerTest.java", new Allowed(8,
-            "each is passed to track(), which adds it to trackedHttpStates; the @After method stops every one")),
-        Map.entry("mockserver-war/MockServerServletTest.java", new Allowed(1,
-            "spied, and the spy injected into the servlet, whose destroy() in the @After method stops it")),
-        Map.entry("mockserver-proxy-war/ProxyServletTest.java", new Allowed(1,
-            "spied, and the spy injected into the servlet, whose destroy() in the @After method stops it"))
+            "each is passed to track(), which adds it to trackedHttpStates; the @After method stops every one"))
     );
 
     @Test
@@ -127,8 +121,8 @@ public class HttpStateStoppedGuardTest {
             }
         }
 
-        assertThat("must find the tests that construct an HttpState in core, netty, war and proxy-war: " + constructingByModule,
-            constructingByModule.keySet(), hasItems("mockserver-core", "mockserver-netty", "mockserver-war", "mockserver-proxy-war"));
+        assertThat("must find the tests that construct an HttpState in core and netty: " + constructingByModule,
+            constructingByModule.keySet(), hasItems("mockserver-core", "mockserver-netty"));
         assertThat("must find the core tests that construct an HttpState", constructingByModule.get("mockserver-core"), greaterThan(40));
         assertThat("must find the netty tests that construct an HttpState", constructingByModule.get("mockserver-netty"), greaterThan(40));
         assertThat("must find the core tests that construct a MockServerEventLog", coreEventLogConstructingFiles, greaterThan(15));
