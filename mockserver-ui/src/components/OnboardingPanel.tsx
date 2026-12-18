@@ -23,6 +23,7 @@ interface OnboardingPanelProps {
 }
 
 interface ActionCardProps {
+  id: ViewMode;
   icon: React.ReactNode;
   title: string;
   description: string;
@@ -34,6 +35,7 @@ interface ActionCardProps {
 }
 
 function ActionCard({
+  id,
   icon,
   title,
   description,
@@ -45,39 +47,27 @@ function ActionCard({
   return (
     <Card
       variant="outlined"
-      sx={(theme) => ({
-        // Wide enough that the longest title ("Performance Testing") stays on one
-        // line; whole tiles wrap to the next row rather than being squeezed narrow
-        // enough to wrap the heading. The maxWidth stops a lone wrapped tile from
-        // stretching across the full row.
-        flex: '1 1 200px',
-        minWidth: 200,
-        maxWidth: 360,
+      sx={{
+        minWidth: 0,
         display: 'flex',
         flexDirection: 'column',
-        transition: theme.transitions.create(['transform', 'box-shadow', 'border-color'], {
-          duration: theme.transitions.duration.shorter,
-        }),
-        '&:hover': {
-          transform: 'translateY(-3px)',
-          boxShadow: 4,
-          borderColor: 'primary.main',
-        },
-      })}
+        boxShadow: 'none',
+        '&:focus-within': { borderColor: 'primary.main' },
+      }}
     >
-      <CardContent sx={{ flex: 1, p: 1.5 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.75 }}>
+      <CardContent sx={{ flex: 1, p: 2, pb: 1.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.75, '& svg': { fontSize: 20 } }}>
           {icon}
-          <Typography variant="subtitle2" sx={{ fontWeight: 600, lineHeight: 1.3 }}>
+          <Typography variant="subtitle2" sx={{ fontSize: '0.875rem' }}>
             {title}
           </Typography>
         </Box>
-        <Typography variant="caption" component="p" color="text.secondary" sx={{ lineHeight: 1.45 }}>
+        <Typography variant="body2" component="p" color="text.secondary">
           {description}
         </Typography>
       </CardContent>
-      <CardActions sx={{ px: 1.5, pb: 1.5, pt: 0, gap: 0.75 }}>
-        <Button size="small" variant="contained" onClick={onAction}>
+      <CardActions disableSpacing sx={{ px: 2, pb: 2, pt: 0, gap: 1, flexWrap: 'wrap' }}>
+        <Button size="small" variant={id === 'composer' ? 'contained' : 'outlined'} onClick={onAction}>
           {actionLabel}
         </Button>
         {secondaryActionLabel && onSecondaryAction && (
@@ -122,7 +112,7 @@ export default function OnboardingPanel({ connectionParams }: OnboardingPanelPro
   // Ordered to lead with the most common first task (Mocking) and otherwise
   // follow the AppBar tab order (Traffic, Breakpoints, Chaos, Performance,
   // LLM Optimise) so the onboarding and the navigation tell a consistent story.
-  const primaryActions: (ActionCardProps & { id: ViewMode })[] = [
+  const primaryActions: ActionCardProps[] = [
     {
       id: 'composer',
       icon: <UploadFileIcon color="primary" />,
@@ -188,7 +178,7 @@ export default function OnboardingPanel({ connectionParams }: OnboardingPanelPro
         flex: 1,
         display: 'flex',
         flexDirection: 'column',
-        p: 4,
+        p: { xs: 2, sm: 3, lg: 4 },
         overflow: 'auto',
       }}
     >
@@ -197,15 +187,15 @@ export default function OnboardingPanel({ connectionParams }: OnboardingPanelPro
           downwards into the scroll area instead of above its top edge. */}
       <Box
         data-testid="onboarding-content"
-        sx={{ my: 'auto', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}
+        sx={{ my: 'auto', mx: 'auto', width: '100%', maxWidth: 1080, flexShrink: 0 }}
       >
-      <Typography variant="h5" gutterBottom sx={{ fontWeight: 700 }}>
+      <Typography variant="h5" gutterBottom sx={{ fontSize: '1.375rem', fontWeight: 700 }}>
         {uiText('Welcome to MockServer', '欢迎使用 MockServer')}
       </Typography>
       <Typography
         variant="body1"
         color="text.secondary"
-        sx={{ mb: 4, maxWidth: 640, textAlign: 'center' }}
+        sx={{ mb: 2.5, fontSize: '0.875rem' }}
       >
         {uiText('Mock, proxy, and debug HTTP, HTTPS, and other APIs. These are the key things you can do — open any one below, or use the tabs above for the full feature set.', '使用 MockServer 模拟、代理和调试 HTTP、HTTPS 等 API。可从下方选择常用功能，也可通过上方菜单浏览全部功能。')}
       </Typography>
@@ -216,7 +206,7 @@ export default function OnboardingPanel({ connectionParams }: OnboardingPanelPro
       {hasExistingState && (
         <Alert
           severity="info"
-          sx={{ mb: 3, maxWidth: 760, width: '100%' }}
+          sx={{ mb: 2, py: 0.5, alignItems: 'center', '& .MuiAlert-action': { pt: 0, flexShrink: 0 } }}
           action={
             <Button color="inherit" size="small" onClick={go('dashboard')}>
               {uiText('Open Dashboard', '打开运行面板')}
@@ -235,23 +225,17 @@ export default function OnboardingPanel({ connectionParams }: OnboardingPanelPro
           viewport stays wide regardless of the visible panel size, so a viewport
           media query never fires there. A container query reacts to the actual
           panel width, so this behaves the same in a browser and in the IDE.
-          Tiles are the default and only collapse to the bulleted list when the
+          Tiles are the default and only collapse to the action list when the
           panel is narrow — so an engine without container-query support (older
           browsers, jsdom in tests) falls back to tiles rather than nothing. */}
-      <Box sx={{ containerType: 'inline-size', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        {/* Wide panels: feature tiles side by side, wrapping to a second row when
-            six no longer fit at their one-line-title minimum width rather than
-            squeezing all six abreast (which wrapped the headings). */}
+      <Box sx={{ containerType: 'inline-size', width: '100%' }}>
+        {/* Cap the grid at three columns to keep both composer actions on one line. */}
         <Box
           sx={{
-            display: 'flex',
+            display: 'grid',
             '@container (max-width: 899.98px)': { display: 'none' },
-            flexWrap: 'wrap',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
             gap: 1.5,
-            alignItems: 'stretch',
-            justifyContent: 'center',
-            width: '100%',
-            maxWidth: 1320,
           }}
         >
           {primaryActions.map((action) => (
@@ -259,7 +243,7 @@ export default function OnboardingPanel({ connectionParams }: OnboardingPanelPro
           ))}
         </Box>
 
-        {/* Narrow panels (mobile / IDE-embedded): a compact bulleted list, since
+        {/* Narrow panels (mobile / IDE-embedded): a compact action list, since
             six tiles side by side become unreadably squished. */}
         <Box
           component="ul"
@@ -267,30 +251,30 @@ export default function OnboardingPanel({ connectionParams }: OnboardingPanelPro
             display: 'none',
             '@container (max-width: 899.98px)': { display: 'block' },
             m: 0,
-            pl: 3,
+            p: 0,
+            listStyle: 'none',
             width: '100%',
-            maxWidth: 760,
           }}
         >
           {primaryActions.map((action) => (
-            <Box component="li" key={action.id} sx={{ mb: 1 }}>
+            <Box component="li" key={action.id} sx={{ py: 1.25, borderBottom: 1, borderColor: 'divider', '&:last-child': { border: 0 } }}>
               <Link
                 component="button"
                 type="button"
                 onClick={action.onAction}
-                sx={{ verticalAlign: 'baseline', fontWeight: 600 }}
+                underline="hover" sx={{ display: 'block', fontSize: '0.9rem', fontWeight: 600, mb: 0.25 }}
               >
                 {action.title}
               </Link>
               <Typography component="span" variant="body2" color="text.secondary">
-                {' '}— {action.description}
+                {action.description}
               </Typography>
             </Box>
           ))}
         </Box>
       </Box>
 
-      <Box sx={{ mt: 4, maxWidth: 760, width: '100%' }}>
+      <Box sx={{ mt: 2.5, pt: 2, borderTop: 1, borderColor: 'divider' }}>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
           {uiText('More in the tabs above (or see ', '更多功能请查看上方菜单（也可参阅')}
           <Link
@@ -302,10 +286,20 @@ export default function OnboardingPanel({ connectionParams }: OnboardingPanelPro
           </Link>
           {uiText('):', '）')}
         </Typography>
-        <Box component="ul" sx={{ m: 0, pl: 3 }}>
+        <Box
+          component="ul"
+          sx={{
+            m: 0,
+            pl: 0,
+            listStyle: 'none',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 24rem), 1fr))',
+            columnGap: 3,
+          }}
+        >
           {OTHER_TABS.map((tab) => (
             <Box component="li" key={tab.view} sx={{ mb: 0.5 }}>
-              <Link component="button" type="button" onClick={go(tab.view)} sx={{ verticalAlign: 'baseline' }}>
+              <Link component="button" type="button" onClick={go(tab.view)} sx={{ verticalAlign: 'baseline', fontSize: '0.8125rem', fontWeight: 600 }}>
                 {tab.label}
               </Link>
               <Typography component="span" variant="body2" color="text.secondary">

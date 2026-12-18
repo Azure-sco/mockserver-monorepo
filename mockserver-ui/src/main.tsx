@@ -1,3 +1,4 @@
+import { getInitialTheme, applyTheme } from './lib/appearance';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
@@ -11,6 +12,7 @@ import { dashboardLocale, uiText } from './lib/dashboardLocale';
 // it on other panels with a fully green suite.
 import { registerGraphqlOperationField } from './lib/graphqlOperation';
 
+applyTheme(getInitialTheme());
 registerGraphqlOperationField();
 
 document.documentElement.lang = dashboardLocale;

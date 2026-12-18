@@ -29,6 +29,42 @@ describe('Control plane sessions', () => {
     expect(JSON.stringify([localStorage, sessionStorage]).includes(secret)).toBe(false);
   });
 
+  it('shares the dashboard preference without changing the password field or making a request', () => {
+    const probe = vi.fn();
+    vi.stubGlobal('fetch', probe);
+    const store = useDashboardStore.getState();
+    store.setThemeMode('light');
+    try {
+      render(<Login />);
+      const password = screen.getByLabelText('密码');
+      expect(password).toHaveAttribute('autocomplete', 'current-password');
+      expect(screen.getByLabelText('账号')).toHaveAttribute('autocomplete', 'username');
+      const value = crypto.randomUUID();
+      fireEvent.input(password, { target: { value } });
+      fireEvent.click(screen.getByRole('button', { name: '切换到深色模式' }));
+      expect(document.documentElement.dataset.theme).toBe('dark');
+      expect(localStorage.getItem('mockserver-theme')).toBe('dark');
+      expect(password).toHaveValue(value);
+      expect(JSON.stringify(localStorage).includes(value)).toBe(false);
+      expect(probe).not.toHaveBeenCalled();
+    } finally {
+      store.setThemeMode('dark');
+      localStorage.removeItem('mockserver-theme');
+    }
+  });
+
+  it('still switches the login theme when the browser blocks storage', () => {
+    vi.stubGlobal('localStorage', {
+      getItem() { throw new Error('unavailable'); },
+      setItem() { throw new Error('unavailable'); },
+    });
+    render(<Login />);
+    fireEvent.click(screen.getByRole('button', { name: '切换到浅色模式' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    fireEvent.click(screen.getByRole('button', { name: '切换到深色模式' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+  });
+
   it('clears and remasks the password after an authentication error', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ status: 401 }));
     render(<Login />);

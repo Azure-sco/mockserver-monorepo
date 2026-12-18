@@ -379,7 +379,11 @@ function JsonListItem({ item, index, turnPosition, expanded: expandedProp, onTog
           {typeof item.value['id'] === 'string' && (
             <Box
               component="span"
+              title={item.value['id']}
               sx={{
+                maxWidth: { xs: '9ch', sm: '38%' },
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
                 fontFamily: monospaceFontFamily,
                 fontSize: '0.85em',
                 fontWeight: 600,

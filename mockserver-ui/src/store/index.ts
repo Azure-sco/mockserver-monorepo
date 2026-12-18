@@ -1,3 +1,4 @@
+import { getInitialTheme, saveTheme } from '../lib/appearance';
 import { create } from 'zustand';
 import type {
   ConnectionStatus,
@@ -733,16 +734,6 @@ interface DashboardState {
   setGenerateStubError: (error: string | null) => void;
 }
 
-function getInitialTheme(): ThemeMode {
-  try {
-    const stored = globalThis.localStorage?.getItem('mockserver-theme');
-    if (stored === 'dark' || stored === 'light') return stored;
-  } catch {
-    // localStorage may not be available in test/SSR environments
-  }
-  return 'dark';
-}
-
 const initialSearch = getInitialSearch();
 // Restore the last-used view (URL hash wins over localStorage); a genuine first
 // visit with nothing persisted falls back to 'get-started'. Hoisted out of the
@@ -1116,13 +1107,13 @@ export const useDashboardStore = create<DashboardState>()((set) => ({
   setServerConfiguration: (configuration) => set({ serverConfiguration: configuration, serverConfigurationUnavailable: false }),
   setServerConfigurationUnavailable: () => set({ serverConfiguration: null, serverConfigurationUnavailable: true }),
   setThemeMode: (mode) => {
-    try { globalThis.localStorage?.setItem('mockserver-theme', mode); } catch { /* noop */ }
+    saveTheme(mode);
     set({ themeMode: mode });
   },
   toggleThemeMode: () =>
     set((s) => {
       const next = s.themeMode === 'dark' ? 'light' : 'dark';
-      try { globalThis.localStorage?.setItem('mockserver-theme', next); } catch { /* noop */ }
+      saveTheme(next);
       return { themeMode: next };
     }),
   setAutoScroll: (enabled) => set({ autoScroll: enabled }),

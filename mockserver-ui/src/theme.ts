@@ -1,3 +1,4 @@
+import { surfaces, uiFont } from './lib/appearance';
 import { zhCN } from '@mui/material/locale';
 import { createTheme } from '@mui/material/styles';
 import { dashboardLocale } from './lib/dashboardLocale';
@@ -194,11 +195,11 @@ export function buildTheme(mode: ThemeMode) {
       ...(isDark
         ? {
             background: {
-              default: '#121212',
-              paper: '#1e1e1e',
+              default: surfaces.dark.canvas,
+              paper: surfaces.dark.paper,
             },
             primary: {
-              main: '#00bcd4',
+              main: surfaces.dark.primary,
             },
             secondary: {
               main: '#ff9800',
@@ -206,14 +207,14 @@ export function buildTheme(mode: ThemeMode) {
           }
         : {
             background: {
-              default: '#fafafa',
-              paper: '#ffffff',
+              default: surfaces.light.canvas,
+              paper: surfaces.light.paper,
             },
             // Every light-mode main colour reaches WCAG AA (4.5:1) as text on
             // both light backgrounds, and white text on it does too (the app
             // bar, filled chips and contained buttons).
             primary: {
-              main: '#006d75',
+              main: surfaces.light.primary,
             },
             secondary: {
               main: '#c43e00',
@@ -230,7 +231,7 @@ export function buildTheme(mode: ThemeMode) {
       borderRadius: 8,
     },
     typography: {
-      fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif',
+      fontFamily: uiFont,
       // Base 14 preserved — variant sizes below are tuned to the dense rem
       // clusters the dashboard already hardcodes (0.65 / 0.7 / 0.75 / 0.78 /
       // 0.82 / 0.875rem) so components can migrate to variants without resizing.

@@ -1,3 +1,5 @@
+import BrandMark from './BrandMark';
+import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import MuiAppBar from '@mui/material/AppBar';
 import DashboardSession from './DashboardSession';
 import Toolbar from '@mui/material/Toolbar';
@@ -336,10 +338,11 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
   const addWorkspace = useDashboardStore((s) => s.addWorkspace);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const theme = useTheme();
-  // Below this width the grouped group-button bar would crowd the toolbar, so
+  // Leave room for the workspace tools and the session controls, and
   // collapse the whole nav into a single "hamburger" Menu (with grouped
   // sections) instead.
-  const compactNav = useMediaQuery(theme.breakpoints.down('lg'));
+  const compactNav = useMediaQuery(theme.breakpoints.down(1340));
+  const [showTools, setShowTools] = useState(false);
   const [navAnchorEl, setNavAnchorEl] = useState<null | HTMLElement>(null);
   // Wide-screen grouped nav: the group whose dropdown is currently open (by id),
   // and the element it anchors to. Only one group menu is open at a time.
@@ -448,10 +451,10 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
       ? 'rgba(0, 0, 0, 0.22)'
       : theme.palette.action.selected;
     return {
-      ml: 0.5,
-      py: 0.25,
+      ml: 0,
+      py: 0.65,
       px: 1,
-      fontSize: '0.7rem',
+      fontSize: '0.75rem',
       textTransform: 'none' as const,
       lineHeight: 1.4,
       whiteSpace: 'nowrap' as const,
@@ -468,10 +471,16 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
   };
 
   return (
-    <MuiAppBar position="static" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider' }}>
-      <Toolbar variant="dense" sx={{ gap: 1, minHeight: 36, flexWrap: 'wrap', rowGap: 0.5, py: 0.5 }}>
-        <Typography variant="h6" sx={{ fontWeight: 700, fontSize: '0.9rem' }}>
-          MockServer
+    <MuiAppBar position="static" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider', borderRadius: 0, flexShrink: 0 }}>
+      <Toolbar variant="dense" disableGutters sx={{
+        gap: { xs: 0.5, sm: 1 }, px: { xs: 1.5, sm: 2.5 }, minHeight: 48, py: 0.5,
+        flexWrap: 'wrap', '& .MuiIconButton-root': { borderRadius: '8px' },
+      }}>
+        <Typography variant="h6" sx={{
+          display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, fontSize: '1rem', letterSpacing: '-.4px',
+          '& svg': { color: themeMode === 'dark' ? 'primary.main' : 'inherit' },
+        }}>
+          <BrandMark />MockServer
         </Typography>
         <Tooltip title={uiText(`MockServer at ${serverUrl}`, `MockServer 地址 ${serverUrl}`)}>
           <Chip
@@ -518,7 +527,7 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
                 <MenuIcon fontSize="small" />
               </IconButton>
             </Tooltip>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.8rem', whiteSpace: 'nowrap' }}>
+            <Typography variant="subtitle2" noWrap sx={{ fontWeight: 600, fontSize: '0.8rem', maxWidth: 'max(0px, calc(100vw - 326px))', minWidth: 0 }}>
               {NAV_TABS.find((t) => t.value === view)?.label ?? ''}
             </Typography>
             {/* Single hamburger Menu containing every view, organised into
@@ -600,110 +609,122 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
           </Box>
         )}
         <Box sx={{ flex: compactNav ? 1 : '0 0 auto' }} />
-        {/* The ONLY workspace control in the app bar: a single icon in the fixed
-            utility cluster, deliberately not a labelled tab in the flexible nav
-            region (that is what crowded the bar in the reverted d536433f1). Every
-            other workspace affordance — switching, closing, renaming — lives in
-            the WorkspaceTabBar row below, which only appears once a second
-            workspace exists. */}
-        <Tooltip title={uiText('New workspace — an independent view and set of search filters', '新建工作区，单独保存当前视图和筛选条件')}>
-          <IconButton
-            size="small"
-            color="inherit"
-            onClick={addWorkspace}
-            aria-label={uiText('New workspace', '新建工作区')}
-          >
-            <TabIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title={uiText('Keyboard shortcuts', '键盘快捷键')}>
-          <IconButton size="small" color="inherit" onClick={onShowShortcuts} aria-label={uiText('Keyboard shortcuts', '键盘快捷键')}>
-            <KeyboardIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title={uiText('Server clock (freeze / advance time)', '服务器时钟（冻结或推进时间）')}>
-          <IconButton size="small" color="inherit" onClick={() => setClockOpen(true)} aria-label={uiText('Server clock', '服务器时钟')}>
-            <AccessTimeIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title={uiText('Explain unmatched requests', '分析未匹配的请求')}>
-          <IconButton size="small" color="inherit" onClick={() => setExplainOpen(true)} aria-label={uiText('Explain unmatched requests', '分析未匹配的请求')}>
-            <TroubleshootIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title={uiText('Matcher test playground — try a request against a candidate expectation', '预览规则匹配，检查示例请求能否命中指定规则')}>
-          <IconButton size="small" color="inherit" onClick={() => setPlaygroundOpen(true)} aria-label={uiText('Matcher test playground', '预览规则匹配')}>
-            <RuleIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title={uiText('Server configuration', '服务器配置')}>
-          <IconButton size="small" color="inherit" onClick={() => setConfigOpen(true)} aria-label={uiText('Server configuration', '服务器配置')}>
-            <SettingsIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-        {/* Master switch over every panel's Follow control. The panels run in
-            console order and each owns whether it follows the newest entry, but
-            "stop everything moving" should not be four separate clicks. Toggling
-            this re-syncs them all; a panel may diverge again afterwards. */}
-        <Tooltip title={autoScrollAction}>
-          <IconButton size="small" color="inherit" onClick={toggleAutoScroll} aria-label={autoScrollAction}>
-            {autoScroll ? <PauseIcon fontSize="small" /> : <PlayArrowIcon fontSize="small" />}
-          </IconButton>
-        </Tooltip>
+        <IconButton size="small" color="inherit" aria-label={uiText('Toolbar', '工具栏')}
+          title={uiText('Toolbar', '工具栏')} aria-controls="dashboard-tools" aria-expanded={showTools} onClick={() => setShowTools(!showTools)}
+          sx={{ display: { xs: 'inline-flex', md: 'none' }, bgcolor: showTools ? 'action.selected' : undefined }}>
+          <MoreHorizIcon fontSize="small" />
+        </IconButton>
+        <Box id="dashboard-tools" sx={{
+          display: { xs: showTools ? 'flex' : 'none', md: 'flex' },
+          order: { xs: 1, md: 0 }, flexBasis: { xs: '100%', md: 'auto' }, gap: 0.5,
+          alignItems: 'center', flexWrap: 'wrap', py: { xs: 0.5, md: 0 },
+        }}>
+          {/* The ONLY workspace control in the app bar: a single icon in the fixed
+              utility cluster, deliberately not a labelled tab in the flexible nav
+              region (that is what crowded the bar in the reverted d536433f1). Every
+              other workspace affordance — switching, closing, renaming — lives in
+              the WorkspaceTabBar row below, which only appears once a second
+              workspace exists. */}
+          <Tooltip title={uiText('New workspace — an independent view and set of search filters', '新建工作区，单独保存当前视图和筛选条件')}>
+            <IconButton
+              size="small"
+              color="inherit"
+              onClick={addWorkspace}
+              aria-label={uiText('New workspace', '新建工作区')}
+            >
+              <TabIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={uiText('Keyboard shortcuts', '键盘快捷键')}>
+            <IconButton size="small" color="inherit" onClick={onShowShortcuts} aria-label={uiText('Keyboard shortcuts', '键盘快捷键')}>
+              <KeyboardIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={uiText('Server clock (freeze / advance time)', '服务器时钟（冻结或推进时间）')}>
+            <IconButton size="small" color="inherit" onClick={() => setClockOpen(true)} aria-label={uiText('Server clock', '服务器时钟')}>
+              <AccessTimeIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={uiText('Explain unmatched requests', '分析未匹配的请求')}>
+            <IconButton size="small" color="inherit" onClick={() => setExplainOpen(true)} aria-label={uiText('Explain unmatched requests', '分析未匹配的请求')}>
+              <TroubleshootIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={uiText('Matcher test playground — try a request against a candidate expectation', '预览规则匹配，检查示例请求能否命中指定规则')}>
+            <IconButton size="small" color="inherit" onClick={() => setPlaygroundOpen(true)} aria-label={uiText('Matcher test playground', '预览规则匹配')}>
+              <RuleIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={uiText('Server configuration', '服务器配置')}>
+            <IconButton size="small" color="inherit" onClick={() => setConfigOpen(true)} aria-label={uiText('Server configuration', '服务器配置')}>
+              <SettingsIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          {/* Master switch over every panel's Follow control. The panels run in
+              console order and each owns whether it follows the newest entry, but
+              "stop everything moving" should not be four separate clicks. Toggling
+              this re-syncs them all; a panel may diverge again afterwards. */}
+          <Tooltip title={autoScrollAction}>
+            <IconButton size="small" color="inherit" onClick={toggleAutoScroll} aria-label={autoScrollAction}>
+              {autoScroll ? <PauseIcon fontSize="small" /> : <PlayArrowIcon fontSize="small" />}
+            </IconButton>
+          </Tooltip>
+          {mode !== null && (
+            <Tooltip
+              title={MODE_TOOLTIPS[mode]}
+              open={modeTooltipOpen && !modeMenuOpen}
+              onOpen={() => setModeTooltipOpen(true)}
+              onClose={() => setModeTooltipOpen(false)}
+            >
+              <Select
+                value={mode}
+                onChange={handleModeChange}
+                open={modeMenuOpen}
+                onOpen={() => setModeMenuOpen(true)}
+                onClose={() => setModeMenuOpen(false)}
+                size="small"
+                aria-label={uiText('Operating mode', '运行模式')}
+                sx={{
+                  color: 'inherit',
+                  fontSize: '0.7rem',
+                  height: 28,
+                  '.MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255, 255, 255, 0.3)' },
+                  '.MuiSvgIcon-root': { color: 'inherit' },
+                }}
+              >
+                {MOCK_SERVER_MODES.map((m) => (
+                  <MenuItem key={m} value={m} sx={{ fontSize: '0.8rem' }}>
+                    {MODE_LABELS[m]}
+                  </MenuItem>
+                ))}
+              </Select>
+            </Tooltip>
+          )}
+          <Tooltip title={uiText('Import / export', '导入和导出')}>
+            <IconButton
+              size="small"
+              color="inherit"
+              aria-label={uiText('Import / export tools', '导入和导出工具')}
+              onClick={(e) => setToolsAnchorEl(e.currentTarget)}
+            >
+              <BuildIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={uiText('Clear', '清空')}>
+            <IconButton
+              size="small"
+              color="inherit"
+              aria-label={uiText('Clear logs, expectations, or reset server', '清空请求记录及相关日志、清空 Mock 规则或重置服务器')}
+              onClick={(e) => setAnchorEl(e.currentTarget)}
+            >
+              <DeleteSweepIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <DashboardSession />
+        </Box>
         <Tooltip title={uiText(`Switch to ${themeMode === 'dark' ? 'light' : 'dark'} mode`, `切换到${themeMode === 'dark' ? '浅色' : '深色'}模式`)}>
           <IconButton size="small" color="inherit" onClick={toggleTheme} aria-label={uiText(`Switch to ${themeMode === 'dark' ? 'light' : 'dark'} mode`, `切换到${themeMode === 'dark' ? '浅色' : '深色'}模式`)}>
             {themeMode === 'dark' ? <LightModeIcon fontSize="small" /> : <DarkModeIcon fontSize="small" />}
-          </IconButton>
-        </Tooltip>
-        {mode !== null && (
-          <Tooltip
-            title={MODE_TOOLTIPS[mode]}
-            open={modeTooltipOpen && !modeMenuOpen}
-            onOpen={() => setModeTooltipOpen(true)}
-            onClose={() => setModeTooltipOpen(false)}
-          >
-            <Select
-              value={mode}
-              onChange={handleModeChange}
-              open={modeMenuOpen}
-              onOpen={() => setModeMenuOpen(true)}
-              onClose={() => setModeMenuOpen(false)}
-              size="small"
-              aria-label={uiText('Operating mode', '运行模式')}
-              sx={{
-                color: 'inherit',
-                fontSize: '0.7rem',
-                height: 28,
-                '.MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255, 255, 255, 0.3)' },
-                '.MuiSvgIcon-root': { color: 'inherit' },
-              }}
-            >
-              {MOCK_SERVER_MODES.map((m) => (
-                <MenuItem key={m} value={m} sx={{ fontSize: '0.8rem' }}>
-                  {MODE_LABELS[m]}
-                </MenuItem>
-              ))}
-            </Select>
-          </Tooltip>
-        )}
-        <Tooltip title={uiText('Import / export', '导入和导出')}>
-          <IconButton
-            size="small"
-            color="inherit"
-            aria-label={uiText('Import / export tools', '导入和导出工具')}
-            onClick={(e) => setToolsAnchorEl(e.currentTarget)}
-          >
-            <BuildIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title={uiText('Clear', '清空')}>
-          <IconButton
-            size="small"
-            color="inherit"
-            aria-label={uiText('Clear logs, expectations, or reset server', '清空请求记录及相关日志、清空 Mock 规则或重置服务器')}
-            onClick={(e) => setAnchorEl(e.currentTarget)}
-          >
-            <DeleteSweepIcon fontSize="small" />
           </IconButton>
         </Tooltip>
         <Menu
@@ -891,7 +912,6 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
           onClose={() => setPactOpen(false)}
           connectionParams={connectionParams}
         />
-        <DashboardSession />
         {/* Mode errors are surfaced through the app-wide notification store */}
       </Toolbar>
       <ClockDialog open={clockOpen} onClose={() => setClockOpen(false)} connectionParams={connectionParams} />

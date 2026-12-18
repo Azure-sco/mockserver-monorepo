@@ -1,61 +1,29 @@
 import { useRef, useState, type FormEvent, type PointerEvent } from 'react';
 import { login } from '../lib/dashboardSession';
-
-function Signal() {
-  return (
-    <svg className="signal" viewBox="0 0 640 580" fill="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="wave" x1="0" x2="1" y1="0" y2=".4">
-          <stop stopColor="#91efff" />
-          <stop offset=".53" stopColor="#74b7ff" />
-          <stop offset="1" stopColor="#b7a3ff" />
-        </linearGradient>
-        <linearGradient id="lid" x1="0" y1="0" x2="1" y2=".7">
-          <stop stopColor="#c2f4ff"/><stop offset="1" stopColor="#759bff"/>
-        </linearGradient>
-        <g id="layer" stroke="#adf1ff" strokeWidth="1.3" strokeLinejoin="round">
-          <path d="M-97 0v23q0 5 6 8l84 46q7 4 14 0l84-46q6-3 6-8V0" fill="#355bda"/>
-          <path d="M0 56v23l-91-48q-6-3-6-8V0Z" fill="#557dff" stroke="none"/>
-          <path d="M-91 -6l84-46q7-4 14 0l84 46q12 6 0 12L7 52q-7 4-14 0L-91 6q-12-6 0-12Z" fill="url(#lid)"/>
-          <path d="M-79 24l12 7m8 4 3 2" stroke="#fff" strokeWidth="4" strokeLinecap="round"/>
-        </g>
-      </defs>
-      <g stroke="url(#wave)">
-        {Array.from({ length: 28 }, (_, i) => (
-          <path key={i} strokeOpacity={0.35 + i / 45}
-            d={`M -80 ${115 + 8 * i} C 110 ${85 + i * 14}, 100 ${475 - i * 9}, 320 290 S 540 ${110 + i * 15}, 720 ${160 + i * 12}`} />
-        ))}
-      </g>
-      <path className="flow" d="M-80 218 C110 267 100 358 320 290 S540 275 720 316" stroke="#bef6ff" strokeWidth="2" />
-      <g className="stack" transform="translate(320 290)">
-        <use className="base" href="#layer" y="39" />
-        <use href="#layer" y="-13" />
-        <g className="lid">
-          <use href="#layer" y="-65" />
-          <g stroke="#2857d9" strokeLinecap="round" strokeLinejoin="round">
-            <path className="code" d="M-23 -73l-16 9 16 9m46-18 16 9-16 9M10-82l-20 36" strokeWidth="6"/>
-            <g className="shield" strokeWidth="5" transform="translate(0 -65) scale(1 .8)">
-              <path d="M0-29l25 9v16Q25 18 0 29Q-25 18-25-4v-16Z" />
-              <path d="M-10-2l7 8 14-16"/>
-            </g>
-          </g>
-        </g>
-      </g>
-    </svg>
-  );
-}
+import BrandMark from '../components/BrandMark';
+import { getInitialTheme, saveTheme } from '../lib/appearance';
+import Signal from './Signal';
 
 // Paint pointer feedback outside React's render cycle. Never track input values.
-function moveLight(event: PointerEvent<HTMLElement>) {
+function moveScene(event: PointerEvent<HTMLElement>) {
   if (event.pointerType !== 'mouse' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   const { style } = event.currentTarget;
-  style.setProperty('--pointer-x', event.clientX + 'px');
-  style.setProperty('--pointer-y', event.clientY + 'px');
   style.setProperty('--drift-x', (event.clientX / window.innerWidth - 0.5) * 22 + 'px');
   style.setProperty('--drift-y', (event.clientY / window.innerHeight - 0.5) * 16 + 'px');
 }
 
+const invalidLogin = '账号或密码错误，请重试。';
+
 export default function Login() {
+  const [mode, setMode] = useState(getInitialTheme);
+  const dark = mode === 'dark';
+  const switchLabel = dark ? '切换到浅色模式' : '切换到深色模式';
+  function toggleTheme() {
+    const next = dark ? 'light' : 'dark';
+    saveTheme(next);
+    setMode(next);
+  }
+
   const ripple = useRef<HTMLSpanElement>(null);
   const [capsLock, setCapsLock] = useState(false);
 
@@ -65,7 +33,7 @@ export default function Login() {
     const ring = ripple.current;
     ring.style.left = event.clientX + 'px';
     ring.style.top = event.clientY + 'px';
-    ring.classList.toggle('light', (event.target as Element).closest('.art, .submit') !== null);
+    ring.classList.toggle('light', (event.target as Element).closest('.masthead, .submit') !== null);
     ring.getAnimations?.().forEach(animation => animation.cancel());
     ring.animate?.([
       { opacity: 0.75, transform: 'scale(.15)' },
@@ -78,6 +46,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState('');
+  const invalidCredentials = error === invalidLogin;
   const notice = window.location.hash === '#expired' ? '登录已过期，请重新登录。'
     : window.location.hash === '#signed-out' ? '你已安全退出。' : '使用管理账号访问 MockServer。';
 
@@ -101,7 +70,7 @@ export default function Login() {
         return;
       }
       if (status === 401) password.current?.focus();
-      setError(status === 401 ? '账号或密码错误，请重试。'
+      setError(status === 401 ? invalidLogin
         : status === 403 ? '无法访问控制台，请联系管理员。'
         : status === 429 ? '尝试次数过多，请稍后重试。'
         : '登录服务暂不可用，请稍后重试。');
@@ -114,24 +83,26 @@ export default function Login() {
   }
 
   return (
-    <main onPointerMove={moveLight} onPointerDown={pulse} onPointerLeave={event => {
+    <main onPointerMove={moveScene} onPointerDown={pulse} onPointerLeave={event => {
       const { style } = event.currentTarget;
-      for (const prop of ['--drift-x', '--drift-y', '--pointer-x', '--pointer-y']) style.removeProperty(prop);
+      for (const prop of ['--drift-x', '--drift-y']) style.removeProperty(prop);
     }}>
       <span className="ripple" aria-hidden="true" ref={ripple}/>
-      <section className="art">
-        <div className="brand">
-          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.7" strokeLinejoin="round" aria-hidden="true">
-            <path d="M2 9l14-7 14 7-14 7Z" fill="currentColor"/>
-            <path d="M2 16l14 7 14-7M2 23l14 7 14-7"/>
+      <header className="masthead">
+        <span className="brand"><BrandMark />MockServer</span>
+        <button className="theme" type="button" aria-label={switchLabel} title={switchLabel} onClick={toggleTheme}>
+          <svg key={mode} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
+            {dark ? <>
+              <circle cx="12" cy="12" r="5"/>
+              <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.2 2.2m11.6 11.6L20 20M4 20l2.2-2.2M17.8 6.2 20 4"
+                stroke="currentColor" strokeWidth="2"/>
+            </> : <path d="M20.6 13.2A9 9 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/>}
           </svg>
-          MockServer
-        </div>
+        </button>
+      </header>
+      <div className="workspace">
         <div className="scene"><Signal /></div>
-        <div className="sample" aria-hidden="true">GET /hello <span /> 200 OK</div>
-      </section>
-      <section className="pane">
-        <form method="post" onSubmit={submit} aria-labelledby="heading" aria-busy={busy}
+        <form method="post" onSubmit={submit} aria-labelledby="heading" aria-busy={busy} data-error={invalidCredentials}
           onInput={() => { if (error) setError(''); }}>
           <h1 id="heading">登录控制台</h1>
           <p>{notice}</p>
@@ -140,7 +111,7 @@ export default function Login() {
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="8" r="4"/><path d="M4.5 21v-1a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v1"/>
             </svg>
-            <input ref={username} id="username" autoComplete="username" autoCapitalize="none"
+            <input ref={username} id="username" name="username" autoComplete="username" autoCapitalize="none"
               spellCheck={false} required readOnly={busy} maxLength={256} placeholder="请输入账号" />
           </div>
           <label htmlFor="password">密码</label>
@@ -148,8 +119,8 @@ export default function Login() {
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/>
             </svg>
-            <input ref={password} id="password" autoComplete="current-password" required
-              aria-describedby="caps"
+            <input ref={password} id="password" name="password" autoComplete="current-password" required
+              aria-describedby="caps feedback" aria-invalid={invalidCredentials || undefined}
               onKeyDown={event => setCapsLock(event.getModifierState('CapsLock'))}
               onKeyUp={event => setCapsLock(event.getModifierState('CapsLock'))}
               onBlur={() => setCapsLock(false)}
@@ -165,12 +136,12 @@ export default function Login() {
             </button>
           </div>
           <div className="feedback">
-            <span role="alert">{error}</span>
+            <span id="feedback" role="alert">{error}</span>
             <span id="caps" role="status">{capsLock && !error ? '大写锁定已开启' : ''}</span>
           </div>
           <button type="submit" className="submit" disabled={busy}>{busy ? '登录中…' : '登录'}</button>
         </form>
-      </section>
+      </div>
     </main>
   );
 }

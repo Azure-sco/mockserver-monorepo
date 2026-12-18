@@ -1,8 +1,8 @@
+import { renderWithTheme, rustClientMajorVersion } from './build-constants';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { rustClientMajorVersion } from './build-constants';
 
 const mockserverTarget = process.env.MOCKSERVER_URL || 'http://localhost:1080';
 
@@ -21,7 +21,7 @@ function readAppVersion(): string {
 }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), renderWithTheme],
   base: '/mockserver/dashboard/',
   define: {
     __APP_VERSION__: JSON.stringify(readAppVersion()),

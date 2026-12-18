@@ -274,6 +274,16 @@ async function main() {
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         console.log('PASS pointer feedback, keyboard focus, password visibility, reduced motion and mobile width');
 
+        const checkTheme = async mode => {
+            await page.locator('head script[type=module][blocking~=render]').waitFor({ state: 'attached' });
+            assert.equal(await page.locator('html').getAttribute('data-theme'), mode);
+            assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), mode);
+        };
+        await checkTheme('dark');
+        await page.getByRole('button', { name: '切换到浅色模式' }).click();
+        await checkTheme('light');
+        await page.reload();
+        await checkTheme('light');
         step = 'wrong password';
         await submit(randomUUID());
         await page.getByRole('alert').filter({ hasText: /密码错误|不正确|Invalid|incorrect/i }).waitFor();
@@ -281,7 +291,11 @@ async function main() {
         assert(await page.locator('#password').evaluate(input => document.activeElement === input && !input.value));
         step = 'login and refresh';
         await connect(() => submit(password));
+        await checkTheme('light');
         await connect(() => page.reload());
+        await checkTheme('light');
+        await page.getByRole('button', { name: /切换到深色模式|Switch to dark mode/ }).click();
+        await checkTheme('dark');
         const cookies = (await context.cookies(admin.origin)).filter(c => c.httpOnly && c.secure && c.sameSite === 'Strict');
         assert.equal(cookies.length, 1);
         const cookie = cookies[0].name + '=' + cookies[0].value;
@@ -306,6 +320,9 @@ async function main() {
         await testSocket(witness, true);
         await page.getByRole('button', { name: /退出登录|Sign out/i }).click();
         await page.waitForURL(loginUrl);
+        await page.locator('#username').waitFor();
+        await checkTheme('dark');
+        console.log('PASS shared login and dashboard theme across reload, login, switch and logout');
         await witness.waitForFunction(() => window.observedSocket.readyState === WebSocket.CLOSED, null, { timeout: 4000 });
         assert.equal((await probe(session, 'GET', headers)).status, 401, 'old cookie still alive');
         await testSocket(witness, false);
@@ -331,6 +348,8 @@ async function main() {
         await witness.waitForFunction(() => window.observedSocket.readyState === WebSocket.CLOSED,
             null, { timeout: ttl * 1000 + 4000 });
         await page.waitForURL(loginUrl, { timeout: 35000 });
+        await page.locator('#username').waitFor();
+        await checkTheme('dark');
         assert.equal(await page.evaluate(async path => (await fetch(path)).status, session), 401);
         assert.equal((await probe(session, 'GET', {
             ...headers, Cookie: current.name + '=' + current.value

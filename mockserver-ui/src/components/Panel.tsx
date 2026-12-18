@@ -135,7 +135,9 @@ export default function Panel({
         sx={{
           display: 'flex',
           alignItems: 'center',
-          gap: 1,
+          flexWrap: 'wrap',
+          rowGap: 0.5,
+          columnGap: 1,
           px: 1,
           py: 0.25,
           borderBottom: 1,
@@ -143,7 +145,7 @@ export default function Panel({
           flexShrink: 0,
         }}
       >
-        <Typography variant="subtitle2">{PANEL_LABELS.get(title) ?? title}</Typography>
+        <Typography variant="subtitle2" noWrap>{PANEL_LABELS.get(title) ?? title}</Typography>
         {count != null && count > 0 && (
           <Chip
             label={
@@ -173,7 +175,7 @@ export default function Panel({
           />
         )}
         {headerActions && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, whiteSpace: 'nowrap', flexWrap: 'wrap' }}>
             {headerActions}
           </Box>
         )}
