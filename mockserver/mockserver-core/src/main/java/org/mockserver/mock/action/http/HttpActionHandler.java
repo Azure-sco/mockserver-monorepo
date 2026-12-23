@@ -66,6 +66,7 @@ import java.util.function.BiConsumer;
 import java.util.function.UnaryOperator;
 
 import static io.netty.handler.codec.http.HttpHeaderNames.*;
+import static io.netty.handler.codec.http.HttpResponseStatus.NOT_FOUND;
 import static io.netty.handler.codec.http.HttpResponseStatus.OK;
 import static io.netty.handler.codec.http.HttpResponseStatus.PROXY_AUTHENTICATION_REQUIRED;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
@@ -319,6 +320,9 @@ public class HttpActionHandler {
                 .setArguments(request)
         );
 
+        if (httpStateHandler.dashboardSessions() != null && httpStateHandler.dashboardSessions().isSharedHttps(request)) {
+            earlyResponseWriter.sandboxMockContent();
+        }
         String dashboardOrigin = httpStateHandler.dashboardDataRequestOrigin(request);
         if (dashboardOrigin != null) {
             earlyResponseWriter.allowDashboardOrigin(dashboardOrigin);
@@ -371,6 +375,22 @@ public class HttpActionHandler {
     }
 
     public void processAction(final HttpRequest request, final ResponseWriter responseWriter, final ChannelHandlerContext ctx, Set<String> localAddresses, boolean proxyingRequest, final boolean synchronous) {
+        var sessions = httpStateHandler.dashboardSessions();
+        if (sessions != null) {
+            // Shared by HTTP/1, HTTP/2 and HTTP/3. Preserve native control preflights,
+            // but never pass a reserved path (and its cookie) to a catch-all mock.
+            if (httpStateHandler.isControlPlaneRequest(request)) {
+                responseWriter.writeResponse(request, CORSHeaders.isCorsPreflight(request) ? OK : NOT_FOUND);
+                return;
+            }
+            if (sessions.isDedicatedDashboard(request) || sessions.isWorkerScript(request)) {
+                responseWriter.writeResponse(request, NOT_FOUND);
+                return;
+            }
+            if (sessions.isSharedHttps(request)) {
+                responseWriter.sandboxMockContent();
+            }
+        }
         if (dataPlaneHooks != null) {
             RequestFilterStage.filter(this, dataPlaneHooks, request, responseWriter, ctx, localAddresses, proxyingRequest, synchronous);
             return;

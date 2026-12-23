@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// @vitest-environment-options {"url":"https://admin.localhost:1080/mockserver/dashboard/"}
+// @vitest-environment-options {"url":"https://localhost:1080/mockserver/dashboard/"}
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import DashboardSession from '../components/DashboardSession';

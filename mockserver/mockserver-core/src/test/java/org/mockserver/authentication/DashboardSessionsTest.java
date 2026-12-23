@@ -71,10 +71,10 @@ public class DashboardSessionsTest {
 
     @Test
     public void localDataOriginRequiresExactBrowserOriginAndTarget() {
-        DashboardSessions local = new DashboardSessions("https://admin.localhost:1080", 60);
+        DashboardSessions local = new DashboardSessions("https://admin.localhost:1080", 60, "http://localhost:1080");
         assertEquals("http://localhost:1080", local.dataOrigin());
-        assertNull(sessions.dataOrigin());
-        assertNull(new DashboardSessions("https://admin.localhost", 60).dataOrigin());
+        assertFalse(local.sharedOrigin());
+        assertTrue(local.isDedicatedDashboard(request("/orders").withHeader("Host", "admin.localhost:1080")));
         HttpRequest data = request("/orders").withMethod("GET").withSecure(false)
             .withHeader("Host", "localhost:1080").withHeader("Origin", local.origin());
         assertTrue(local.isDataRequest(data));
@@ -87,11 +87,43 @@ public class DashboardSessionsTest {
     }
 
     @Test
+    public void sharesTheConfiguredOriginWithoutTakingOverBusinessPreflights() {
+        assertEquals(ORIGIN, sessions.dataOrigin());
+        assertTrue(new DashboardSessions(ORIGIN, 60, ORIGIN).sharedOrigin());
+        HttpRequest data = request("/orders").withMethod("OPTIONS").withSecure(true)
+            .withHeader("Host", HOST).withHeader("Origin", ORIGIN);
+        assertTrue(sessions.isSharedHttps(data));
+        assertFalse(sessions.isDedicatedDashboard(data));
+        assertFalse(sessions.isDataRequest(data));
+        assertFalse(sessions.isSharedHttps(data.clone().withSecure(false)));
+        assertTrue(sessions.isWorkerScript(data.clone().withHeader("Sec-Fetch-Dest", "serviceworker")));
+        assertFalse(sessions.isWorkerScript(data));
+    }
+
+    @Test
+    public void isolatesActiveContentAndSessionCookiesWithoutMutatingTheMock() {
+        HttpResponse stored = HttpResponse.response().withBody("content")
+            .withHeader("Clear-Site-Data", "cookies")
+            .withHeader("Set-Cookie", "app=example", DashboardSessions.COOKIE + "=example; Path=/mockserver")
+            .withCookie(DashboardSessions.COOKIE, "example").withCookie("region", "east");
+        HttpResponse sent = DashboardSessions.sandbox(stored);
+        assertEquals("content", sent.getBodyAsString());
+        assertTrue(sent.getFirstHeader("Content-Security-Policy").contains("sandbox"));
+        assertFalse(sent.containsHeader("Clear-Site-Data"));
+        assertEquals(java.util.List.of("app=example"), sent.getHeader("Set-Cookie"));
+        assertEquals(1, sent.getCookieList().size());
+        assertEquals("region", sent.getCookieList().get(0).getName().getValue());
+        assertEquals(2, stored.getCookieList().size());
+        assertEquals(2, stored.getHeader("Set-Cookie").size());
+        assertFalse(stored.containsHeader("Content-Security-Policy"));
+    }
+
+    @Test
     public void validatesExplicitDataOrigins() {
         assertEquals("https://mock.example.test", new DashboardSessions(ORIGIN, 60, "https://mock.example.test").dataOrigin());
         assertEquals("https://mock.example.test", new DashboardSessions(ORIGIN, 60, "https://mock.example.test:443").dataOrigin());
         assertEquals("http://localhost", new DashboardSessions(ORIGIN, 60, "http://localhost:80").dataOrigin());
-        for (String invalid : new String[] {ORIGIN, ORIGIN + ":1081", "http://mock.example.test", "https://u@host",
+        for (String invalid : new String[] {ORIGIN + ":1081", "http://mock.example.test", "https://u@host",
             "https://host/path", "https://host?x", "https://host#x", "https://host:65536", "//host", "https://host\"<x>"}) {
             assertThrows(IllegalArgumentException.class, () -> new DashboardSessions(ORIGIN, 60, invalid));
         }

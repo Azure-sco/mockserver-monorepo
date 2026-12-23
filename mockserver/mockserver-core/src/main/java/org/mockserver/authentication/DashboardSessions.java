@@ -6,6 +6,8 @@ import org.mockserver.configuration.Configuration;
 import org.mockserver.configuration.ControlPlaneAuthenticationSettings;
 import org.mockserver.cors.CORSOriginPolicy;
 import org.mockserver.model.Cookie;
+import org.mockserver.model.Cookies;
+import org.mockserver.model.HttpResponse;
 import org.mockserver.model.HttpRequest;
 
 import java.net.URI;
@@ -19,7 +21,8 @@ import java.util.concurrent.TimeUnit;
 
 /** Per-server browser sessions. Only a verified identity and scopes survive login. */
 public final class DashboardSessions {
-    public static final String COOKIE = "__Host-MockServerSession";
+    public static final String COOKIE = "__Secure-MockServerSession";
+    public static final String LEGACY_COOKIE = "__Host-MockServerSession";
     private static final int MAX_SESSIONS = 1024;
     private static final int MAX_SOCKETS = 32;
     private final SecureRandom random = new SecureRandom();
@@ -72,9 +75,8 @@ public final class DashboardSessions {
     }
 
     private static URI dataOrigin(URI admin, String configured) {
-        if (configured == null) {
-            return "admin.localhost".equalsIgnoreCase(admin.getHost()) && admin.getPort() > 0
-                ? URI.create(admin.getPort() == 80 ? "http://localhost" : "http://localhost:" + admin.getPort()) : null;
+        if (configured == null || configured.equals(admin.toString())) {
+            return admin;
         }
         URI data = URI.create(configured);
         String host = data.getHost();
@@ -83,7 +85,7 @@ public final class DashboardSessions {
             || !configured.equals(data.getScheme() + "://" + host + (data.getPort() < 0 ? "" : ":" + data.getPort()))
             || !("https".equals(data.getScheme()) || ("http".equals(data.getScheme())
                 && ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host) || "[::1]".equals(host))))) {
-            throw new IllegalArgumentException("Expected a separate HTTPS data origin without path (HTTP allowed for loopback)");
+            throw new IllegalArgumentException("Expected the dashboard origin or a separate HTTPS data origin without path (HTTP allowed for loopback)");
         }
         if (data.getPort() == ("https".equals(data.getScheme()) ? 443 : 80)) {
             return URI.create(data.getScheme() + "://" + host);
@@ -92,11 +94,57 @@ public final class DashboardSessions {
     }
 
     public String dataOrigin() {
-        return dataOrigin == null ? null : dataOrigin.toString();
+        return dataOrigin.toString();
+    }
+
+    public boolean sharedOrigin() {
+        return origin.equals(dataOrigin.toString());
+    }
+
+    // Shared-origin requests use ordinary Mock matching, including OPTIONS, without CORS overrides.
+    public boolean isDedicatedDashboard(HttpRequest request) {
+        return !sharedOrigin() && isDashboardHost(request);
+    }
+
+    public boolean isSharedHttps(HttpRequest request) {
+        return sharedOrigin() && Boolean.TRUE.equals(request.isSecure()) && isDashboardHost(request);
+    }
+
+    public boolean isWorkerScript(HttpRequest request) {
+        return isSharedHttps(request) && ("serviceworker".equalsIgnoreCase(request.getFirstHeader("Sec-Fetch-Dest"))
+            || "script".equalsIgnoreCase(request.getFirstHeader("Service-Worker")));
+    }
+
+    // A mock can return arbitrary HTML and cookies. Keep it from running as the console
+    // or replacing its session. Only mutate a per-exchange copy, never the expectation.
+    public static HttpResponse sandbox(HttpResponse original) {
+        HttpResponse result = original.cloneWithHeaders()
+            .withHeader("Content-Security-Policy", "sandbox; default-src 'none'; base-uri 'none'; form-action 'none'")
+            .replaceHeader("X-Content-Type-Options", "nosniff")
+            .removeHeader("Clear-Site-Data");
+        var headers = original.getHeader("Set-Cookie");
+        if (!headers.isEmpty()) {
+            result.removeHeader("Set-Cookie");
+            for (String value : headers) {
+                if (!reservedCookie(value.split("=", 2)[0].trim())) {
+                    result.withHeader("Set-Cookie", value);
+                }
+            }
+        }
+        var cookies = original.getCookieList();
+        if (!cookies.isEmpty()) {
+            result.withCookies(new Cookies(cookies.stream()
+                .filter(cookie -> !reservedCookie(cookie.getName().getValue())).toList()));
+        }
+        return result;
+    }
+
+    private static boolean reservedCookie(String name) {
+        return COOKIE.equalsIgnoreCase(name) || LEGACY_COOKIE.equalsIgnoreCase(name);
     }
 
     public boolean isDataRequest(HttpRequest request) {
-        if (dataOrigin == null || !Boolean.valueOf("https".equals(dataOrigin.getScheme())).equals(request.isSecure())
+        if (sharedOrigin() || !Boolean.valueOf("https".equals(dataOrigin.getScheme())).equals(request.isSecure())
             || !dataOrigin.getRawAuthority().equalsIgnoreCase(CORSOriginPolicy.consistentHost(request.getHeader("Host")))) {
             return false;
         }

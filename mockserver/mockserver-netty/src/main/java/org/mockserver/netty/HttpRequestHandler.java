@@ -495,9 +495,6 @@ public class HttpRequestHandler extends SimpleChannelInboundHandler<HttpRequest>
                     completeInFlight(inFlightRequest);
                     metricsHandler.renderMetrics(ctx, request);
 
-                } else if (httpState.dashboardSessions() != null && httpState.dashboardSessions().isDashboardHost(request)) {
-                    // A mock must never serve arbitrary HTML or receive the session cookie on the admin origin.
-                    responseWriter.writeResponse(request, NOT_FOUND);
                 } else if (request.getMethod().getValue().equals("CONNECT")) {
 
                     String username = configuration.proxyAuthenticationUsername();

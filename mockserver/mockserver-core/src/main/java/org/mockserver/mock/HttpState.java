@@ -1243,7 +1243,8 @@ public class HttpState {
      */
     public Expectation firstMatchingEarlyExpectation(HttpRequest headersOnly) {
         if (requestMatchers.isEmpty() || isControlPlaneRequest(headersOnly)
-            || (dashboardSessions != null && (dashboardSessions.isDashboardHost(headersOnly)
+            || (dashboardSessions != null && (dashboardSessions.isDedicatedDashboard(headersOnly)
+                || dashboardSessions.isWorkerScript(headersOnly)
                 || (CORSHeaders.isCorsPreflight(headersOnly) && dashboardSessions.isDataRequest(headersOnly))))) {
             return null;
         }

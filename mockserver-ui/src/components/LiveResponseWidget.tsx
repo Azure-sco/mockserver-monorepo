@@ -23,7 +23,7 @@ import CopyButton from './CopyButton';
  * "Try It" — fires a real HTTP request derived from the expectation draft's
  * request matcher and shows the live status, headers, body and round-trip time.
  *
- * A session-protected dashboard has a dedicated host. Only use its advertised data
+ * A session-protected dashboard can share its origin with mocks. Use the advertised
  * origin for that dashboard, never for another workspace's connection.
  */
 
@@ -432,6 +432,16 @@ function buildQueryString(text: string): string {
   return qs.length > 0 ? `?${qs}` : '';
 }
 
+// Check the final URL (including a custom base path) before sending business headers.
+function isControlPath(path: string): boolean {
+  try {
+    const normalized = new URL(decodeURIComponent(path), window.location.origin).pathname;
+    return /^\/(?:mockserver(?:\/|$)|_mockserver_)/.test(normalized);
+  } catch {
+    return true;
+  }
+}
+
 function originOf(url: string): string | null {
   try {
     const parsed = new URL(url);
@@ -466,11 +476,11 @@ export default function LiveResponseWidget({
 }) {
   const dashboardBaseUrl = buildBaseUrl(connectionParams);
   const protectedPage = Boolean(document.head.querySelector('meta[name="mockserver-session"][content="enabled"]'));
-  const dedicated = protectedPage && originOf(dashboardBaseUrl) === window.location.origin;
-  const dataOrigin = dedicated
+  const localDashboard = protectedPage && originOf(dashboardBaseUrl) === window.location.origin;
+  const dataOrigin = localDashboard
     ? document.head.querySelector<HTMLMetaElement>('meta[name="mockserver-data-origin"]')?.content
     : undefined;
-  const defaultTarget = dedicated ? dataOrigin ?? '' : dashboardBaseUrl;
+  const defaultTarget = dataOrigin ?? dashboardBaseUrl;
 
   // The derivation is SNAPSHOT into state, never recomputed behind the user's
   // back: the composer keeps editing the draft while this panel is open, and
@@ -540,13 +550,22 @@ export default function LiveResponseWidget({
   );
 
   const send = useCallback(async () => {
-    if (protectedPage && (!targetOrigin || new URL(targetOrigin).hostname.replace(/\.$/, '') === window.location.hostname)) {
-      setResult(null);
-      setFailure(uiText('Enter a business URL on a different host.', '请填写业务地址，管理域名不能用于试发。'));
-      return;
-    }
     const path = request.path.startsWith('/') ? request.path : `/${request.path}`;
     const url = `${targetBaseUrl.replace(/\/+$/, '')}${path}${buildQueryString(request.query)}`;
+    if (protectedPage) {
+      const target = targetOrigin && originOf(url) === targetOrigin ? new URL(url) : null;
+      if (!target || (dataOrigin && dataOrigin !== window.location.origin &&
+          target.hostname.replace(/\.$/, '') === window.location.hostname)) {
+        setResult(null);
+        setFailure(uiText('Check the business URL and use a different host for a dedicated console.', '请检查业务地址，独立管理域名不能用于试发。'));
+        return;
+      }
+      if (isControlPath(target.pathname)) {
+        setResult(null);
+        setFailure(uiText('Management paths cannot be used for Try It.', '请填写业务接口路径，试发不能访问管理接口。'));
+        return;
+      }
+    }
     const method = request.method.trim().toUpperCase() || 'GET';
 
     // Refuse forbidden header names rather than letting fetch strip them in
@@ -627,7 +646,7 @@ export default function LiveResponseWidget({
       const detail = err instanceof Error ? err.message : String(err);
       if (aborted) {
         setFailure(uiText(`No response within ${REQUEST_TIMEOUT_MS / 1000}s — the request was aborted (${url}).`, `${REQUEST_TIMEOUT_MS / 1000} 秒内未收到响应，请求已中止（${url}）。`));
-      } else if (dedicated && targetOrigin === dataOrigin) {
+      } else if (localDashboard && targetOrigin === dataOrigin) {
         setFailure(uiText(
           'Could not reach the business endpoint. Check the address, certificate and CORS configuration.',
           '无法读取业务接口响应，请检查业务地址、证书和跨域配置。',
@@ -653,7 +672,7 @@ export default function LiveResponseWidget({
       clearTimeout(timer);
       if (abortRef.current === controller) setSending(false);
     }
-  }, [request, targetBaseUrl, crossOrigin, targetOrigin, dedicated, dataOrigin, protectedPage]);
+  }, [request, targetBaseUrl, crossOrigin, targetOrigin, localDashboard, dataOrigin, protectedPage]);
 
   const statusColour = (status: number) =>
     status >= 500 ? 'error' : status >= 400 ? 'warning' : status >= 200 && status < 300 ? 'success' : 'default';
@@ -717,10 +736,8 @@ export default function LiveResponseWidget({
               onChange={(e) => setTargetBaseUrl(e.target.value)}
               sx={{ flex: '1 1 280px' }}
               helperText={
-                dedicated
-                  ? dataOrigin
-                    ? uiText('Business endpoint · no dashboard cookies sent', '业务接口地址，试发时不携带管理端 Cookie。')
-                    : uiText('Enter the business endpoint or configure mockserver.dashboardDataOrigin.', '请填写业务地址，或配置 mockserver.dashboardDataOrigin。')
+                localDashboard
+                  ? uiText('Business endpoint · no dashboard cookies sent', '业务接口地址，试发时不携带管理端 Cookie。')
                   : portsUnknown
                   ? uiText('Could not read the server’s bound ports — using the port serving this dashboard.', "无法读取服务器监听端口，将使用当前控制台端口。")
                   : uiText('MockServer serves mocks and the control plane on the same port as this dashboard.', "Mock 接口和控制 API 使用与此控制台相同的端口。")
@@ -730,7 +747,7 @@ export default function LiveResponseWidget({
             {dataOrigin && targetBaseUrl !== dataOrigin && (
               <Button onClick={() => { setCustom(undefined); setFailure(null); }}>{uiText('Restore default', '恢复业务地址')}</Button>
             )}
-            {(!dedicated || dataOrigin) && otherPorts.length > 0 && (
+            {otherPorts.length > 0 && (
               <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center', flexWrap: 'wrap', pt: 0.5 }}>
                 <Typography variant="caption" color="text.secondary">{uiText("Also bound:", "其他监听端口：")}</Typography>
                 {otherPorts.map((p) => (

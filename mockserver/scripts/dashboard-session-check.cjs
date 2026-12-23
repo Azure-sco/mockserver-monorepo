@@ -10,11 +10,11 @@ const { chromium } = ui('playwright');
 
 const admin = new URL(process.env.MS_ADMIN_ORIGIN);
 const data = new URL(process.env.MS_DATA_ORIGIN);
-const tryItOrigin = 'http://localhost:' + admin.port;
+const tryItOrigin = admin.origin;
 const ttl = Number(process.env.MS_TTL);
 assert.equal(admin.protocol, 'https:');
-assert(['admin.localhost', 'localhost', '127.0.0.1'].includes(admin.hostname));
-assert.equal(data.origin, 'http://127.0.0.1:' + admin.port);
+assert.equal(admin.hostname, 'localhost');
+assert.equal(data.origin, 'http://' + admin.host);
 assert(Number(admin.port) > 1024 && admin.port !== '1080');
 assert(Number.isInteger(ttl) && ttl > 0 && ttl <= 180);
 const dashboard = '/mockserver/dashboard/';
@@ -81,8 +81,13 @@ async function business(page) {
     await register(200);
     assert.equal((await rules())[0].id, id);
     await call({}, '', 200);
-    assert.equal((await page.evaluate(async route => (await fetch(route)).status, path)), 404,
-        'Never serve a business response on the session host');
+    const [sameOrigin, status] = await Promise.all([
+        page.waitForResponse(res => res.url() === admin.origin + path),
+        page.evaluate(async route => (await fetch(route)).status, path)
+    ]);
+    assert.equal(status, 200);
+    assert(!(await sameOrigin.request().allHeaders()).cookie, 'Browser leaked a management cookie');
+    assert.equal((await probe(path, 'GET', { Authorization: basic, ...common })).status, 200);
     const variants = [{ Authorization: basic }, { Authorization: bearer }, common];
     for (const headers of variants) await call(headers, query, 200);
 
@@ -90,9 +95,10 @@ async function business(page) {
     let records = [];
     for (let attempt = 0; attempt < 20; attempt++) {
         records = JSON.parse(await api(page, 'retrieve?type=REQUESTS', { path }));
-        if (records.length >= 4) break;
+        if (records.length >= 6) break;
         await sleep(60);
     }
+    assert(!JSON.stringify(records).includes('__Secure-MockServerSession'), 'Session in business history');
     for (const headers of variants) {
         assert(records.some(record => {
             const seen = new Headers(record.headers);
@@ -199,13 +205,11 @@ async function tryIt(page) {
     assert(sent.authorization === bearer && !sent.cookie && !sent['x-mockserver-session'],
         'Expected only the synthetic business credentials');
     await widget.getByTestId('try-it-result').getByText('try-it-matched', { exact: true }).waitFor();
-    const rejected = await fetch(tryItOrigin + read, {
-        method: 'PUT', headers: { Authorization: bearer }, redirect: 'error', signal: AbortSignal.timeout(5000)
-    });
+    const rejected = await probe(read, 'PUT', { Authorization: bearer });
     assert.equal(rejected.status, 401, 'Business credentials must not grant management access');
     await api(page, 'clear?type=expectations', { id });
     step = 'Try It redirect protection';
-    const redirectTarget = data.origin + '/redirect-target/' + id;
+    const redirectTarget = admin.origin + '/redirect-target/' + id;
     let followed = false;
     const observe = request => { if (request.url() === redirectTarget) followed = true; };
     page.on('request', observe);
@@ -246,7 +250,7 @@ async function main() {
         const context = await browser.newContext({
             ignoreHTTPSErrors: true, viewport: { width: 1440, height: 900 }, serviceWorkers: 'block'
         });
-        await context.route('**/*', route => [admin.origin, tryItOrigin].includes(new URL(route.request().url()).origin)
+        await context.route('**/*', route => new URL(route.request().url()).origin === admin.origin
             ? route.continue() : route.abort());
         const witness = await context.newPage();
         await witness.goto(admin.origin + login);
@@ -347,8 +351,12 @@ async function main() {
         await checkTheme('light');
         await page.getByRole('button', { name: /切换到深色模式|Switch to dark mode/ }).click();
         await checkTheme('dark');
-        const cookies = (await context.cookies(admin.origin)).filter(c => c.httpOnly && c.secure && c.sameSite === 'Strict');
+        const cookies = (await context.cookies(admin.origin + session)).filter(c => c.httpOnly && c.secure && c.sameSite === 'Strict');
         assert.equal(cookies.length, 1);
+        assert.equal(cookies[0].path, '/mockserver');
+        const scopedPaths = async () => (await context.cookies()).filter(c => c.name === cookies[0].name)
+            .map(c => c.path).sort();
+        assert.deepEqual(await scopedPaths(), ['/_mockserver_callback_websocket', socketPath, '/mockserver']);
         const cookie = cookies[0].name + '=' + cookies[0].value;
         const headers = { Cookie: cookie, Origin: admin.origin, 'X-MockServer-Session': '1' };
         step = 'CSRF protection with a real cookie';
@@ -360,6 +368,32 @@ async function main() {
         }
         console.log('PASS wrong password, login, dashboard WSS, refresh, secure cookie and CSRF denial');
         await business(page);
+        step = 'reserved paths, same-origin document isolation and session integrity';
+        const route = '/html-' + randomUUID();
+        const id = randomUUID();
+        await api(page, 'expectation', {
+            id, httpRequest: { path: route }, httpResponse: {
+                statusCode: 200, headers: { 'Content-Type': ['text/html'],
+                    'Set-Cookie': [cookies[0].name + '=invalid; Secure; Path=/mockserver', 'business=ok; Path=' + route] },
+                body: '<script>document.title="active"</script>'
+            }
+        }, 201);
+        const doc = await context.newPage();
+        const response = await doc.goto(admin.origin + route);
+        assert.equal(response.status(), 200);
+        assert.match(response.headers()['content-security-policy'], /sandbox/);
+        assert.notEqual(await doc.title(), 'active');
+        assert((await context.cookies(admin.origin + route)).some(c => c.name === 'business'));
+        await doc.close();
+        assert.equal((await probe(route, 'GET', { 'Sec-Fetch-Dest': 'serviceworker' })).status, 403);
+        assert.equal(await page.evaluate(async path => (await fetch(path)).status, session), 204);
+        await api(page, 'clear?type=expectations', { id });
+        for (const path of ['/mockserver/not-a-route', '/_mockserver_ui_websocket/child']) {
+            await api(page, 'expectation', { id, httpRequest: { path }, httpResponse: { statusCode: 201 } }, 201);
+            assert.equal(await page.evaluate(async route => (await fetch(route)).status, path), 404);
+            await api(page, 'clear?type=expectations', { id });
+        }
+        console.log('PASS shared host, isolated HTML, business cookies and reserved routes');
         await ruleList(page);
         await tryIt(page);
         step = 'create rule for restart check';
@@ -375,6 +409,7 @@ async function main() {
         await page.locator('#username').waitFor();
         await checkTheme('dark');
         console.log('PASS shared login and dashboard theme across reload, login, switch and logout');
+        assert.deepEqual(await scopedPaths(), []);
         await witness.waitForFunction(() => window.observedSocket.readyState === WebSocket.CLOSED, null, { timeout: 4000 });
         assert.equal((await probe(session, 'GET', headers)).status, 401, 'old cookie still alive');
         await testSocket(witness, false);
@@ -382,7 +417,7 @@ async function main() {
 
         step = 'session expiry and server-side WSS closure';
         await connect(() => submit(password));
-        const current = (await context.cookies(admin.origin)).find(c => c.name === cookies[0].name);
+        const current = (await context.cookies(admin.origin + session)).find(c => c.name === cookies[0].name);
         assert(current && current.value !== cookies[0].value, 'Session ID did not rotate');
         step = 'native session audit and credential redaction';
         const audit = await page.evaluate(async () => (await fetch('/mockserver/audit')).text());

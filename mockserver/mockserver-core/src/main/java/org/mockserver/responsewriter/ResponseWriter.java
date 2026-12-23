@@ -43,6 +43,11 @@ public abstract class ResponseWriter {
     // so no locking is needed.
     private CORSHeaders corsHeaders;
     private final DefaultResponseHeaders defaultResponseHeaders;
+    private boolean sandboxMockContent;
+
+    public void sandboxMockContent() {
+        sandboxMockContent = true;
+    }
 
     // Keep the ordinary mock request path allocation-free. Only a verified dashboard
     // request needs a more specific policy in the writer's existing lazy CORS slot.
@@ -155,6 +160,9 @@ public abstract class ResponseWriter {
         // response header always wins. Default is empty, so behaviour is unchanged unless
         // defaultResponseHeaders is configured.
         defaultResponseHeaders.addDefaultResponseHeaders(response);
+        if (sandboxMockContent && !apiResponse) {
+            response = org.mockserver.authentication.DashboardSessions.sandbox(response);
+        }
         // The whole block only emits an INFO diagnostic, so gate the header scan and body
         // materialisation on the log level first: at WARN and above none of this work runs.
         if (mockServerLogger.isEnabledForInstance(Level.INFO)) {

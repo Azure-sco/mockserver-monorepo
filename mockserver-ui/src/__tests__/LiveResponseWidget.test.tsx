@@ -130,6 +130,29 @@ describe('LiveResponseWidget with separate dashboard and data origins', () => {
     expect(new Headers(send?.[1]?.headers).get('Authorization') === authorization).toBe(true);
   });
 
+  it('sends same-origin mocks without a session or redirects', async () => {
+    document.head.querySelector<HTMLMetaElement>('meta[name="mockserver-data-origin"]')!.content = window.location.origin;
+    const calls = stubFetch({});
+    await renderWidget(JSON.stringify({ httpRequest: { path: '/orders' } }));
+    fireEvent.click(sendButton());
+    await screen.findByTestId('try-it-result');
+    const call = calls.mock.calls.find(([url]) => String(url).endsWith('/orders'));
+    expect(call?.[0]).toBe(window.location.origin + '/orders');
+    expect(call?.[1]).toMatchObject({ credentials: 'omit', redirect: 'manual' });
+  });
+
+  it.each(['/mockserver/session', '/_mockserver_ui_websocket', '/%6dockserver/retrieve', '/a/../mockserver/reset'])(
+    'rejects reserved route %s before fetch', async path => {
+      document.head.querySelector('meta[name="mockserver-data-origin"]')!.remove();
+      const calls = stubFetch({});
+      await renderWidget(JSON.stringify({ httpRequest: { path } }));
+      calls.mockClear();
+      fireEvent.click(sendButton());
+      expect(await screen.findByTestId('try-it-failure')).toHaveTextContent('Management paths');
+      expect(calls).not.toHaveBeenCalled();
+    },
+  );
+
   it('keeps the business host on port changes and supports restoring a manual override', async () => {
     stubFetch({ ports: [1090] });
     await renderWidget(JSON.stringify({ httpRequest: { path: '/demo' } }));
@@ -142,12 +165,12 @@ describe('LiveResponseWidget with separate dashboard and data origins', () => {
     expect(input('Target base URL').value).toBe('https://mock.example.test');
   });
 
-  it('does not guess an unknown business host or reuse it in another workspace', async () => {
+  it('defaults to this origin without metadata and respects another workspace', async () => {
     document.head.querySelector('meta[name="mockserver-data-origin"]')!.remove();
     const json = JSON.stringify({ httpRequest: { path: '/demo' } });
     const view = await renderWidget(json);
-    expect(sendButton()).toBeDisabled();
-    expect(input('Target base URL').value).toBe('');
+    expect(sendButton()).toBeEnabled();
+    expect(input('Target base URL').value).toBe(window.location.origin);
     await act(async () => view.rerender(widget(json, { host: 'other.test', port: '8443', secure: true })));
     expect(input('Target base URL').value).toBe('https://other.test:8443');
   });

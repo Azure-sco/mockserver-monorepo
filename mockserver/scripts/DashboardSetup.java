@@ -116,7 +116,7 @@ public class DashboardSetup {
         var generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(3072);
         var keys = generator.generateKeyPair();
-        var subject = new X500Name("CN=admin.localhost");
+        var subject = new X500Name("CN=localhost");
         Instant now = Instant.now();
         var cert = new JcaX509v3CertificateBuilder(subject, new BigInteger(159, new SecureRandom()).setBit(0),
             Date.from(now.minusSeconds(300)), Date.from(now.plusSeconds(90L * 86400)), subject, keys.getPublic())

@@ -17,8 +17,8 @@ async function run() {
     await once(free, 'listening');
     const port = free.address().port;
     await new Promise(resolve => free.close(resolve));
-    const origin = 'https://admin.localhost:' + port;
-    const data = 'http://127.0.0.1:' + port;
+    const origin = 'https://localhost:' + port;
+    const data = 'http://localhost:' + port;
     const root = mkdtempSync(join(tmpdir(), 'mock-dashboard-test-'));
     const password = randomBytes(30).toString('hex');
     const ttl = 20;

@@ -22,14 +22,30 @@ public final class DashboardLogin {
         "/mockserver/login.js", "application/javascript",
         "/mockserver/login.css", "text/css"
     );
-    private static final String COOKIE_FLAGS = "; Path=/; HttpOnly; Secure; SameSite=Strict";
+    // Keep the official WebSocket URLs. Never send the session to arbitrary mock paths.
+    private static String scopedCookie(String value, String path) {
+        return DashboardSessions.COOKIE + "=" + value + "; Path=" + path + "; HttpOnly; Secure; SameSite=Strict";
+    }
+
+    private static HttpResponse sessionCookies(String value) {
+        return response().withStatusCode(204).withHeader("Set-Cookie",
+            scopedCookie(value, HttpState.PATH_PREFIX),
+            scopedCookie(value, "/_mockserver_ui_websocket"),
+            scopedCookie(value, "/_mockserver_callback_websocket"),
+            DashboardSessions.LEGACY_COOKIE + "=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict");
+    }
 
     private DashboardLogin() {
     }
 
     public static boolean handle(HttpState state, HttpRequest request, ResponseWriter writer) throws IOException {
         DashboardSessions sessions = state.dashboardSessions();
-        if (sessions.isDashboardHost(request)) {
+        if (sessions.isWorkerScript(request) && !state.isControlPlaneRequest(request)) {
+            // A mock script must never control future navigation to the console.
+            send(request, writer, response().withStatusCode(403));
+            return true;
+        }
+        if (sessions.isDedicatedDashboard(request)) {
             request.markControlPlaneRequest();
             if (!state.isControlPlaneRequest(request)) {
                 send(request, writer, response().withStatusCode(404));
@@ -84,8 +100,7 @@ public final class DashboardLogin {
             if (identity != null) {
                 state.auditDashboardSession(request, identity, true);
             }
-            return response().withStatusCode(204)
-                .withHeader("Set-Cookie", DashboardSessions.COOKIE + "=; Max-Age=0" + COOKIE_FLAGS);
+            return sessionCookies("; Max-Age=0");
         }
         if (!"POST".equals(method)) {
             return response().withStatusCode(405);
@@ -104,8 +119,7 @@ public final class DashboardLogin {
                         return response().withStatusCode(503);
                     }
                     state.auditDashboardSession(request, result, true);
-                    return response().withStatusCode(204)
-                        .withHeader("Set-Cookie", DashboardSessions.COOKIE + "=" + token + COOKIE_FLAGS);
+                    return sessionCookies(token);
                 }
             } catch (AuthenticationException ignored) {
                 // Do not disclose which credential failed or issue a browser Basic challenge.
