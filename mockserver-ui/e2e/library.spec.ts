@@ -297,6 +297,7 @@ test.afterEach(async () => {
 
 test('the Inspect menu opens every view under it', async ({ page }) => {
   await openView(page, 'library');
+  await page.getByRole('button', { name: 'Advanced features' }).click();
   const views: Array<[string, RegExp | string]> = [
     ['Breakpoints view', 'Register a New Breakpoint Matcher'],
     ['Audit trail view', 'Audit Trail'],

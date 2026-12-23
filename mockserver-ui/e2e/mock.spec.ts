@@ -146,6 +146,7 @@ test('Mock menu lists its five views and each one opens', async ({ page }) => {
     ['gRPC services view', 'grpc', /gRPC Services/],
     ['AsyncAPI broker mock view', 'async', /AsyncAPI Broker Mock/],
   ];
+  await page.getByRole('button', { name: 'Advanced features' }).click();
   for (const [menuItem, hash, marker] of views) {
     await page.getByRole('button', { name: 'Mock views' }).click();
     const menu = page.getByRole('menu');
@@ -1274,16 +1275,16 @@ test.describe('narrow window, light theme', () => {
     expect(overflow, 'page scrolls horizontally').toBeLessThanOrEqual(0);
   }
 
-  test('the Mock views work from the hamburger menu in light mode at 1024×700', async ({ page, request }) => {
+  test('the Mock views work from the sidebar in light mode at 1024×700', async ({ page, request }) => {
     await gotoView(page, 'get-started');
     await page.getByRole('button', { name: 'Switch to light mode' }).click();
     await expect(page.getByRole('button', { name: 'Switch to dark mode' })).toBeVisible();
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     expect(bg, 'light theme body background').not.toBe('rgb(18, 18, 18)');
 
-    // Below the lg breakpoint the grouped nav collapses into one hamburger menu.
-    await page.getByRole('button', { name: 'Open navigation menu' }).click();
-    await page.getByRole('menuitem', { name: 'Mocks view' }).click();
+    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+    await page.getByRole('button', { name: 'Expand sidebar' }).click();
+    await page.getByRole('button', { name: 'Mocks view' }).click();
     await expect(page).toHaveURL(/#\/composer$/);
     await noHorizontalPageScroll(page);
     await page.screenshot({ path: test.info().outputPath('composer-quick-light-1024.png') });
@@ -1299,8 +1300,9 @@ test.describe('narrow window, light theme', () => {
     await expect(page.getByText('Expectation kind')).toBeVisible();
     await noHorizontalPageScroll(page);
 
+    await page.getByRole('button', { name: 'Advanced features' }).click();
     for (const view of ['Scenarios view', 'gRPC services view', 'AsyncAPI broker mock view', 'Get started view']) {
-      await page.getByRole('button', { name: 'Open navigation menu' }).click();
+      await page.getByRole('button', { name: 'Mock views' }).click();
       await page.getByRole('menuitem', { name: view }).click();
       await noHorizontalPageScroll(page);
     }

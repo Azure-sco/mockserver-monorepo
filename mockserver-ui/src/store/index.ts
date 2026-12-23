@@ -64,7 +64,7 @@ function viewFromHash(): ViewMode | null {
  * Resolve the view to land on at startup. Precedence:
  *   1. a valid view in the URL hash (linkable/deep-link),
  *   2. else a previously-persisted view from localStorage,
- *   3. else 'get-started' for a genuine first visit (nothing persisted).
+ *   3. else 'composer' for a genuine first visit (nothing persisted).
  */
 function getInitialView(): ViewMode {
   const fromHash = viewFromHash();
@@ -75,7 +75,7 @@ function getInitialView(): ViewMode {
   } catch {
     // localStorage may not be available in test/SSR environments
   }
-  return 'get-started';
+  return 'composer';
 }
 
 /** Persist the active view to localStorage and reflect it in the URL hash. */
@@ -182,12 +182,7 @@ export interface Workspace extends WorkspaceState {
   name: string;
 }
 
-/**
- * The view a newly-created workspace opens on. Deliberately NOT 'get-started':
- * a user creating a second workspace is past onboarding, and the dashboard is
- * the primary data view. (A genuine first visit still lands on Get Started —
- * that is {@link getInitialView}, which is unchanged.)
- */
+// Extra workspaces start on live data independently of the first-visit view.
 const NEW_WORKSPACE_VIEW: ViewMode = 'dashboard';
 
 /** Longest accepted workspace name — keeps one tab from monopolising the bar. */
@@ -736,7 +731,7 @@ interface DashboardState {
 
 const initialSearch = getInitialSearch();
 // Restore the last-used view (URL hash wins over localStorage); a genuine first
-// visit with nothing persisted falls back to 'get-started'. Hoisted out of the
+// visit with nothing persisted falls back to 'composer'. Hoisted out of the
 // initializer below so the seed workspace carries exactly the same values.
 const initialView = getInitialView();
 const initialWorkspaces = getInitialWorkspaces({ view: initialView, ...initialSearch });

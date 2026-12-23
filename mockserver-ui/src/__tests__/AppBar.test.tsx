@@ -76,6 +76,7 @@ describe('AppBar', () => {
     const user = userEvent.setup();
     const { props } = renderAppBar();
 
+    await user.click(screen.getByRole('button', { name: 'Server tools' }));
     const clearButton = screen.getAllByRole('button').find(
       (b) => b.querySelector('[data-testid="DeleteSweepIcon"]'),
     );
@@ -96,9 +97,11 @@ describe('AppBar', () => {
 
   it('shows the Mocks tab label (not Composer) inside the Mock group', async () => {
     const user = userEvent.setup();
+    useDashboardStore.setState({ view: 'composer' });
     renderAppBar();
     // The view label lives in the Mock group's dropdown — open it and assert the
     // renamed "Mocks" item is present and the old "Composer" label is gone.
+    await user.click(screen.getByRole('button', { name: 'Advanced features' }));
     await user.click(screen.getByRole('button', { name: 'Mock views' }));
     expect(await screen.findByRole('menuitem', { name: 'Mocks view' })).toBeInTheDocument();
     expect(screen.queryByText('Composer')).not.toBeInTheDocument();
@@ -115,6 +118,7 @@ describe('AppBar', () => {
     const user = userEvent.setup();
     const { props } = renderAppBar();
 
+    await user.click(screen.getByRole('button', { name: 'Server tools' }));
     const clearButton = screen.getAllByRole('button').find(
       (b) => b.querySelector('[data-testid="DeleteSweepIcon"]'),
     );
@@ -184,6 +188,7 @@ describe('AppBar', () => {
     // AppBar button just asks App to open it via onShowShortcuts.
     const { props } = renderAppBar();
 
+    await user.click(screen.getByRole('button', { name: 'Server tools' }));
     await user.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }));
     expect(props.onShowShortcuts).toHaveBeenCalledOnce();
   });
@@ -282,11 +287,14 @@ describe('AppBar responsive navigation', () => {
     delete window.matchMedia;
   });
 
-  it('renders a top-level group button bar on wide screens with no hamburger', () => {
-    // jsdom default: no matchMedia → useMediaQuery returns false → wide layout.
-    // The nav now renders one group button per category; individual views live
-    // inside each group's dropdown rather than as inline toggle buttons.
+  it('keeps common views visible and groups collapsed until requested', async () => {
+    const user = userEvent.setup();
     renderAppBar();
+    expect(screen.getByRole('navigation')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Dashboard view' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('button', { name: 'Mock views' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('DeleteSweepIcon')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Advanced features' }));
     expect(screen.getByRole('button', { name: 'Mock views' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Observe views' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Verify views' })).toBeInTheDocument();
@@ -302,6 +310,7 @@ describe('AppBar responsive navigation', () => {
     renderAppBar();
 
     // Open the Observe group dropdown and pick Metrics.
+    await user.click(screen.getByRole('button', { name: 'Advanced features' }));
     await user.click(screen.getByRole('button', { name: 'Observe views' }));
     const metricsItem = await screen.findByRole('menuitem', { name: 'Metrics view' });
     await user.click(metricsItem);
@@ -313,6 +322,7 @@ describe('AppBar responsive navigation', () => {
     const user = userEvent.setup();
     renderAppBar();
 
+    await user.click(screen.getByRole('button', { name: 'Advanced features' }));
     await user.click(screen.getByRole('button', { name: 'Mock views' }));
     const scenariosItem = await screen.findByRole('menuitem', { name: 'Scenarios view' });
     await user.click(scenariosItem);
@@ -323,6 +333,7 @@ describe('AppBar responsive navigation', () => {
     const user = userEvent.setup();
     renderAppBar();
 
+    await user.click(screen.getByRole('button', { name: 'Advanced features' }));
     await user.click(screen.getByRole('button', { name: 'Inspect views' }));
     const auditItem = await screen.findByRole('menuitem', { name: 'Audit trail view' });
     await user.click(auditItem);
@@ -338,6 +349,19 @@ describe('AppBar responsive navigation', () => {
     // The active-group highlight is applied via a translucent background; assert
     // the button is present and reachable (visual highlight asserted via style).
     expect(verifyButton).toBeInTheDocument();
+  });
+
+  it('keeps tooltips and direct navigation available in the collapsed sidebar', async () => {
+    const user = userEvent.setup();
+    renderAppBar();
+    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    const item = screen.getByRole('button', { name: 'Mocks view' });
+    await user.hover(item);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/Create, edit/);
+    await user.click(item);
+    expect(useDashboardStore.getState().view).toBe('composer');
+    await user.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+    expect(item).toHaveAttribute('aria-current', 'page');
   });
 
   it('reaches every ViewMode through at least one group (no orphaned view)', async () => {
@@ -380,6 +404,7 @@ describe('AppBar responsive navigation', () => {
       'Resilience views', 'AI views', 'Inspect views',
     ];
 
+    await user.click(screen.getByRole('button', { name: 'Advanced features' }));
     const reachableLabels = new Set<string>();
     for (const groupName of groupButtons) {
       await user.click(screen.getByRole('button', { name: groupName }));
@@ -432,17 +457,21 @@ describe('AppBar responsive navigation', () => {
     expect(NAV_TAB_DESCRIPTIONS.traffic).toMatch(/select an item/i);
   });
 
-  it('does not render the keyboard-shortcut caption (the ? dialog replaces it)', () => {
+  it('does not render the keyboard-shortcut caption (the ? dialog replaces it)', async () => {
+    const user = userEvent.setup();
     renderAppBar();
     expect(screen.queryByText(/clear logs/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Esc filter/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Server tools' }));
     // The Keyboard-shortcuts dialog button remains the discoverability path.
     expect(screen.getByRole('button', { name: 'Keyboard shortcuts' })).toBeInTheDocument();
   });
 
-  it('uses a fitting AI icon (not the piggy-bank Savings icon) for the AI group', () => {
+  it('uses a fitting AI icon (not the piggy-bank Savings icon) for the AI group', async () => {
+    const user = userEvent.setup();
     useDashboardStore.setState({ view: 'dashboard' });
     renderAppBar();
+    await user.click(screen.getByRole('button', { name: 'Advanced features' }));
     // The AI group button carries the swapped-in AutoAwesome icon; the old
     // SavingsIcon (a piggy bank) must no longer appear anywhere in the bar.
     const aiButton = screen.getByRole('button', { name: 'AI views' });
@@ -456,6 +485,8 @@ describe('AppBar responsive navigation', () => {
     renderAppBar();
 
     await user.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+    await user.click(screen.getByRole('button', { name: 'Advanced features' }));
+    await user.click(screen.getByRole('button', { name: 'Mock views' }));
     const grpcItem = screen.getByRole('menuitem', { name: 'gRPC services view' });
     await user.click(grpcItem);
     expect(useDashboardStore.getState().view).toBe('grpc');
@@ -474,6 +505,8 @@ describe('AppBar responsive navigation', () => {
 
     // The full tab list is reachable from the menu, including the last tab.
     await user.click(navButton);
+    await user.click(screen.getByRole('button', { name: 'Advanced features' }));
+    await user.click(screen.getByRole('button', { name: 'Observe views' }));
     const metricsItem = screen.getByRole('menuitem', { name: 'Metrics view' });
     expect(metricsItem).toBeInTheDocument();
 

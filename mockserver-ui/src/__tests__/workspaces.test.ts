@@ -59,8 +59,8 @@ describe('workspaces — initialisation and migration', () => {
     const state = store.getState();
     expect(state.workspaces).toHaveLength(1);
     expect(state.activeWorkspaceId).toBe(state.workspaces[0]!.id);
-    expect(state.view).toBe('get-started');
-    expect(state.workspaces[0]!.view).toBe('get-started');
+    expect(state.view).toBe('composer');
+    expect(state.workspaces[0]!.view).toBe('composer');
   });
 
   it('migrates an existing user: the persisted view and searches become workspace 1', async () => {

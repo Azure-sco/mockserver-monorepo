@@ -1,6 +1,6 @@
 /**
  * In light mode the title bar is the primary colour, so its text and status
- * chip must reach WCAG AA (4.5:1) against it, including on the active nav group.
+ * chip must reach WCAG AA (4.5:1) against it. Check navigation against its own surface.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
@@ -67,14 +67,14 @@ describe('light title bar contrast', () => {
     });
   }
 
-  it('the active nav group label reads at 4.5:1 on its highlight', () => {
+  it('the active sidebar label reads at 4.5:1 on its highlight', () => {
     useDashboardStore.setState({ connectionStatus: 'connected' });
     renderLight();
-    const active = screen.getByRole('button', { name: 'Observe views' });
+    const active = screen.getByRole('button', { name: 'Dashboard view' });
     const background = getComputedStyle(active).backgroundColor;
     // The highlight must be a real translucent overlay, not an unresolved value.
     expect(background).toMatch(/^rgba\(/);
-    const highlight = over(parse(background), bar);
-    expect(contrast([255, 255, 255, 1], highlight)).toBeGreaterThanOrEqual(4.5);
+    const highlight = over(parse(background), parse(theme.palette.background.paper));
+    expect(contrast(over(parse(getComputedStyle(active).color), highlight), highlight)).toBeGreaterThanOrEqual(4.5);
   });
 });

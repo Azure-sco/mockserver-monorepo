@@ -154,6 +154,7 @@ test('the Verify menu lists Verify, Contract, SLO and Drift and opens each view'
     ['SLO verification view', 'SLO Verification'],
     ['Drift detection view', 'Drift Detection'],
   ];
+  await page.getByRole('button', { name: 'Advanced features' }).click();
   for (const [menuItem, heading] of views) {
     await page.getByRole('button', { name: 'Verify views' }).click();
     const menu = page.getByRole('menu');
@@ -171,6 +172,7 @@ test('keyboard only: opens Verify from the nav menu, types a path and runs a pas
   await page.goto('./#/dashboard');
   await expect(page.getByText('connected', { exact: true })).toBeVisible();
 
+  await page.getByRole('button', { name: 'Advanced features' }).press('Enter');
   await page.getByRole('button', { name: 'Verify views' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menu')).toBeVisible();

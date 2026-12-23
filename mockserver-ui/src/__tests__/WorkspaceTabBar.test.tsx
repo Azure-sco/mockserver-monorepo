@@ -195,7 +195,7 @@ describe('AppBar workspace entry point', () => {
     expect(useDashboardStore.getState().workspaces).toHaveLength(2);
   });
 
-  it('adds no text to the navigation region — one icon button only', () => {
+  it('keeps a single labelled workspace action in the header', () => {
     render(
       <ThemeProvider theme={buildTheme('dark')}>
         <AppBar
@@ -207,12 +207,10 @@ describe('AppBar workspace entry point', () => {
       </ThemeProvider>,
     );
 
-    // The reverted recent-view tabs added labelled text buttons that competed
-    // with the nav groups for horizontal space. This control must stay a bare
-    // icon: no visible text, and exactly one of them.
     const buttons = screen.getAllByLabelText('New workspace');
     expect(buttons).toHaveLength(1);
-    expect(buttons[0]).toHaveTextContent('');
+    expect(buttons[0]).toHaveTextContent('New workspace');
+    expect(buttons[0]?.closest('header')).not.toBeNull();
   });
 });
 

@@ -182,7 +182,8 @@ test('creates, updates and clears an expectation through the dashboard UI, chang
     })
     .toBe(202);
 
-  // --- CLEAR (through the AppBar clear menu) ------------------------------
+  // --- CLEAR through the server tools --------------------------------------
+  await page.getByRole('button', { name: 'Server tools' }).click();
   await page.getByRole('button', { name: 'Clear logs, expectations, or reset server' }).click();
   await page.getByRole('menuitem', { name: 'Clear Server Expectations' }).click();
   await page.getByRole('button', { name: 'Clear expectations' }).click();

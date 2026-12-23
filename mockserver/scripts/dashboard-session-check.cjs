@@ -130,8 +130,7 @@ async function tryIt(page) {
         id, httpRequest: { method: 'GET', path, headers: { Authorization: [bearer] } },
         httpResponse: { statusCode: 202, body: 'try-it-matched' }
     }, 201);
-    await page.getByRole('button', { name: /^(Mock views|Mock 功能)$/ }).click();
-    await page.getByRole('menuitem', { name: /^(Mocks view|Mock 规则页面)$/ }).click();
+    await page.getByRole('button', { name: /^(Mocks view|Mock 规则页面)$/ }).click();
     await page.getByTestId('quick-mock-path').fill(path);
     await page.getByRole('button', { name: /^(Advanced|高级模式)$/ }).click();
     await page.getByRole('button', { name: /^(Try It|试发 HTTP 请求…)$/ }).click();

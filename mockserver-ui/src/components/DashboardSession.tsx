@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Tooltip from '@mui/material/Tooltip';
 import Button from '@mui/material/Button';
 import Logout from '@mui/icons-material/Logout';
 import { uiText } from '../lib/dashboardLocale';
@@ -67,9 +68,13 @@ export default function DashboardSession() {
 
   if (!active) return null;
   return (
-    <Button color="inherit" size="small" startIcon={<Logout />} disabled={leaving}
-      onClick={logout} sx={{ whiteSpace: 'nowrap', textTransform: 'none' }}>
-      {uiText('Sign out', '退出登录')}
-    </Button>
+    <Tooltip describeChild title={uiText('End this session and return to sign-in', '结束当前会话，返回登录页')}>
+      <span>
+        <Button color="inherit" size="small" startIcon={<Logout />} disabled={leaving}
+          onClick={logout} sx={{ whiteSpace: 'nowrap', textTransform: 'none', '@media (max-width: 359px)': { '& .MuiButton-startIcon': { display: 'none' } } }}>
+          {uiText('Sign out', '退出登录')}
+        </Button>
+      </span>
+    </Tooltip>
   );
 }

@@ -1,9 +1,13 @@
+import { NavAction, Sidebar } from './Sidebar';
+import AppsIcon from '@mui/icons-material/Apps';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import MenuOpenIcon from '@mui/icons-material/MenuOpen';
 import BrandMark from './BrandMark';
-import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import MuiAppBar from '@mui/material/AppBar';
 import DashboardSession from './DashboardSession';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
+import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Chip from '@mui/material/Chip';
@@ -11,11 +15,11 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
-import ListSubheader from '@mui/material/ListSubheader';
 import Box from '@mui/material/Box';
 import DarkModeIcon from '@mui/icons-material/DarkMode';
 import LightModeIcon from '@mui/icons-material/LightMode';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
+import TuneIcon from '@mui/icons-material/Tune';
 import SettingsIcon from '@mui/icons-material/Settings';
 import TroubleshootIcon from '@mui/icons-material/Troubleshoot';
 import RuleIcon from '@mui/icons-material/Rule';
@@ -45,11 +49,9 @@ import VerifiedIcon from '@mui/icons-material/Verified';
 import FactCheckIcon from '@mui/icons-material/FactCheck';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import PanToolIcon from '@mui/icons-material/PanTool';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import RpcIcon from '@mui/icons-material/Cable';
 import SchemaIcon from '@mui/icons-material/Schema';
 import HistoryIcon from '@mui/icons-material/History';
-import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
 import type { SelectChangeEvent } from '@mui/material/Select';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -185,7 +187,7 @@ interface NavGroup {
   tabs: NavTab[];
 }
 
-const tabIconSx = { fontSize: '0.875rem', mr: 0.5 } as const;
+const tabIconSx = { fontSize: '1.05rem' } as const;
 
 // Single source of truth for the navigation, organised into intuitive groups.
 // The order of groups (and of tabs within each group) is the order shown.
@@ -316,6 +318,8 @@ export const NAV_TAB_DESCRIPTIONS: Partial<Record<ViewMode, string>> = Object.fr
     .map((t) => [t.value, t.description]),
 );
 
+const primaryViews: ViewMode[] = ['composer', 'dashboard', 'traffic', 'scenarios'];
+
 interface AppBarProps {
   onClearServer: () => Promise<void>;
   onClearLogs: () => Promise<void>;
@@ -338,13 +342,15 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
   const addWorkspace = useDashboardStore((s) => s.addWorkspace);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const theme = useTheme();
-  // Leave room for the workspace tools and the session controls, and
-  // collapse the whole nav into a single "hamburger" Menu (with grouped
-  // sections) instead.
-  const compactNav = useMediaQuery(theme.breakpoints.down(1340));
+  const mobile = useMediaQuery(theme.breakpoints.down('md'));
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const compact = !mobile && collapsed;
   const [showTools, setShowTools] = useState(false);
-  const [navAnchorEl, setNavAnchorEl] = useState<null | HTMLElement>(null);
-  // Wide-screen grouped nav: the group whose dropdown is currently open (by id),
+  const isAdvanced = !primaryViews.includes(view) && view !== 'get-started' && view !== 'library';
+  const [advancedOpen, setAdvancedOpen] = useState<boolean>();
+  const advanced = advancedOpen ?? isAdvanced;
+  // The group whose dropdown is currently open (by id),
   // and the element it anchors to. Only one group menu is open at a time.
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
   const [groupMenuAnchorEl, setGroupMenuAnchorEl] = useState<null | HTMLElement>(null);
@@ -429,491 +435,401 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
     setOpenGroupId(null);
     setGroupMenuAnchorEl(null);
   };
-  // Select a view (preserves the store setView path: view persistence + URL hash)
-  // and close any open menu.
   const handleSelectView = (value: ViewMode) => {
     setView(value);
     handleCloseGroupMenu();
-    setNavAnchorEl(null);
+    setDrawerOpen(false);
   };
 
-  // Base styling for a top-level group button. Light mode forces white text +
-  // translucent border so it reads against the primary-coloured AppBar; dark
-  // mode keeps MUI defaults which already contrast against the bar. The active
-  // group (the one owning the current view) gets a theme-appropriate highlight:
-  // a pale-white tint in light mode (matching the old ToggleButton `.Mui-selected`
-  // styling) and the theme's translucent action-selected overlay in dark mode,
-  // so selected nav reads consistently with other selected controls in each theme.
-  const groupButtonSx = (active: boolean) => {
-    // Light mode darkens the bar under the active group: a white tint lowered
-    // the white label below 4.5:1 contrast.
-    const activeBg = themeMode === 'light'
-      ? 'rgba(0, 0, 0, 0.22)'
-      : theme.palette.action.selected;
-    return {
-      ml: 0,
-      py: 0.65,
-      px: 1,
-      fontSize: '0.75rem',
-      textTransform: 'none' as const,
-      lineHeight: 1.4,
-      whiteSpace: 'nowrap' as const,
-      flexShrink: 0,
-      color: 'inherit',
-      ...(themeMode === 'light' ? { borderColor: 'rgba(255, 255, 255, 0.3)' } : {}),
-      '&:hover': {
-        backgroundColor: themeMode === 'light'
-          ? 'rgba(255, 255, 255, 0.08)'
-          : theme.palette.action.hover,
-      },
-      ...(active ? { backgroundColor: activeBg } : {}),
-    };
+  const current = NAV_TABS.find(tab => tab.value === view)!;
+  const toggleNavLabel = mobile ? uiText('Open navigation menu', '打开导航菜单')
+    : compact ? uiText('Expand sidebar', '展开侧栏') : uiText('Collapse sidebar', '收起侧栏');
+  const shortcut = (value: ViewMode) => {
+    const tab = NAV_TABS.find(item => item.value === value)!;
+    return (
+      <NavAction key={value} icon={tab.icon} label={tab.label} ariaLabel={tab.ariaLabel}
+        hint={tab.description ?? uiText('Learn how to create your first mock', '查看常用功能和操作步骤')}
+        current={view === value ? 'page' : undefined} onClick={() => handleSelectView(value)} />
+    );
   };
 
   return (
-    <MuiAppBar position="static" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider', borderRadius: 0, flexShrink: 0 }}>
-      <Toolbar variant="dense" disableGutters sx={{
-        gap: { xs: 0.5, sm: 1 }, px: { xs: 1.5, sm: 2.5 }, minHeight: 48, py: 0.5,
-        flexWrap: 'wrap', '& .MuiIconButton-root': { borderRadius: '8px' },
-      }}>
-        <Typography variant="h6" sx={{
-          display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, fontSize: '1rem', letterSpacing: '-.4px',
-          '& svg': { color: themeMode === 'dark' ? 'primary.main' : 'inherit' },
+    <>
+      <MuiAppBar position="static" elevation={0} sx={{ gridColumn: '1 / -1', gridRow: 1, borderBottom: 1, borderColor: 'divider', borderRadius: 0 }}>
+        <Toolbar variant="dense" disableGutters sx={{
+          gap: { xs: 0.5, sm: 1 }, px: { xs: 1, sm: 2 }, minHeight: 48, py: 0.5,
+          '& .MuiIconButton-root': { borderRadius: '8px' },
         }}>
-          <BrandMark />MockServer
-        </Typography>
-        <Tooltip title={uiText(`MockServer at ${serverUrl}`, `MockServer 地址 ${serverUrl}`)}>
-          <Chip
-            data-testid="connection-status"
-            data-status={connectionStatus}
-            label={STATUS_LABELS[connectionStatus]}
-            size="small"
-            color={statusColor(connectionStatus)}
-            variant="outlined"
-            sx={{
-              textTransform: 'capitalize',
-              ...statusChipPaletteSx(themeMode, connectionStatus),
-            }}
-          />
-        </Tooltip>
-        {http3Status?.enabled && (
-          <Tooltip title={uiText(`HTTP/3 (QUIC) on UDP port ${http3Status.port} -- ${http3Status.activeConnections} active connection${http3Status.activeConnections === 1 ? '' : 's'}`, `HTTP/3（QUIC）使用 UDP 端口 ${http3Status.port}，当前有 ${http3Status.activeConnections} 个活跃连接`)}>
+          <Tooltip title={toggleNavLabel}>
+            <IconButton size="small" color="inherit" aria-label={toggleNavLabel}
+              aria-expanded={mobile ? drawerOpen : !compact}
+              onClick={() => mobile ? setDrawerOpen(true) : setCollapsed(!collapsed)}>
+              {mobile ? <MenuIcon /> : compact ? <ChevronRightIcon /> : <MenuOpenIcon />}
+            </IconButton>
+          </Tooltip>
+          <Typography variant="h6" sx={{
+            display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, fontSize: '1rem', letterSpacing: '-.4px',
+            '@media (max-width: 359px)': { display: 'none' },
+            '& svg': { color: themeMode === 'dark' ? 'primary.main' : 'inherit' },
+          }}>
+            <BrandMark />
+            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>MockServer</Box>
+          </Typography>
+          <Tooltip title={uiText(`MockServer at ${serverUrl}`, `MockServer 地址 ${serverUrl}`)}>
             <Chip
-              label={`H3 :${http3Status.port} (${http3Status.activeConnections})`}
+              data-testid="connection-status"
+              data-status={connectionStatus}
+              label={STATUS_LABELS[connectionStatus]}
               size="small"
-              color="info"
+              color={statusColor(connectionStatus)}
               variant="outlined"
               sx={{
-                fontSize: '0.7rem',
-                ...(themeMode === 'light' ? {
-                  color: 'rgba(255,255,255,0.9)',
-                  borderColor: 'rgba(255,255,255,0.4)',
-                  '& .MuiChip-label': { color: 'rgba(255,255,255,0.9)' },
-                } : {}),
+                textTransform: 'capitalize',
+                ...statusChipPaletteSx(themeMode, connectionStatus),
               }}
             />
           </Tooltip>
-        )}
-        {compactNav ? (
-          <>
-            <Tooltip title={uiText('Navigate', '导航')}>
-              <IconButton
+          {http3Status?.enabled && (
+            <Tooltip title={uiText(`HTTP/3 (QUIC) on UDP port ${http3Status.port} -- ${http3Status.activeConnections} active connection${http3Status.activeConnections === 1 ? '' : 's'}`, `HTTP/3（QUIC）使用 UDP 端口 ${http3Status.port}，当前有 ${http3Status.activeConnections} 个活跃连接`)}>
+              <Chip
+                label={`H3 :${http3Status.port} (${http3Status.activeConnections})`}
                 size="small"
-                color="inherit"
-                aria-label={uiText('Open navigation menu', '打开导航菜单')}
-                onClick={(e) => setNavAnchorEl(e.currentTarget)}
-                sx={{ ml: 1 }}
-              >
-                <MenuIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-            <Typography variant="subtitle2" noWrap sx={{ fontWeight: 600, fontSize: '0.8rem', maxWidth: 'max(0px, calc(100vw - 326px))', minWidth: 0 }}>
-              {NAV_TABS.find((t) => t.value === view)?.label ?? ''}
-            </Typography>
-            {/* Single hamburger Menu containing every view, organised into
-                labelled group sections so the full nav stays discoverable on
-                narrow screens. */}
-            <Menu
-              anchorEl={navAnchorEl}
-              open={Boolean(navAnchorEl)}
-              onClose={() => setNavAnchorEl(null)}
-            >
-              {NAV_GROUPS.flatMap((group, groupIndex) => [
-                groupIndex > 0 ? <Divider key={`${group.id}-divider`} /> : null,
-                <ListSubheader key={`${group.id}-heading`} disableSticky sx={{ lineHeight: '2em', bgcolor: 'transparent' }}>
-                  {group.label}
-                </ListSubheader>,
-                ...group.tabs.map((tab) => (
-                  <MenuItem
-                    key={`${group.id}-${tab.value}`}
-                    selected={view === tab.value}
-                    aria-current={view === tab.value ? 'page' : undefined}
-                    aria-label={tab.ariaLabel}
-                    onClick={() => handleSelectView(tab.value)}
-                  >
-                    <ListItemIcon>{tab.icon}</ListItemIcon>
-                    <ListItemText>{tab.label}</ListItemText>
-                  </MenuItem>
-                )),
-              ])}
-            </Menu>
-          </>
-        ) : (
-          <Box
-            sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
-          >
-            {/* One top-level button per group; each opens a dropdown of its
-                views. The active view's group button is highlighted so the
-                current location is always indicated. */}
-            {NAV_GROUPS.map((group) => {
-              const isActiveGroup = activeGroupIds.has(group.id);
-              const isOpen = openGroupId === group.id;
-              return (
-                <Button
-                  key={group.id}
-                  size="small"
-                  color="inherit"
-                  aria-label={group.ariaLabel}
-                  aria-haspopup="menu"
-                  aria-expanded={isOpen}
-                  aria-current={isActiveGroup ? 'true' : undefined}
-                  endIcon={<ExpandMoreIcon sx={{ fontSize: '0.875rem' }} />}
-                  onClick={(e) => handleOpenGroup(group.id, e.currentTarget)}
-                  sx={groupButtonSx(isActiveGroup)}
-                >
-                  {group.icon}
-                  {group.label}
-                </Button>
-              );
-            })}
-            {/* Dropdown for whichever group button was clicked. Anchored to that
-                button; one menu reused across all groups. */}
-            <Menu
-              anchorEl={groupMenuAnchorEl}
-              open={Boolean(groupMenuAnchorEl) && openGroupId !== null}
-              onClose={handleCloseGroupMenu}
-            >
-              {(NAV_GROUPS.find((g) => g.id === openGroupId)?.tabs ?? []).map((tab) => (
-                <MenuItem
-                  key={tab.value}
-                  selected={view === tab.value}
-                  aria-current={view === tab.value ? 'page' : undefined}
-                  aria-label={tab.ariaLabel}
-                  onClick={() => handleSelectView(tab.value)}
-                >
-                  <ListItemIcon>{tab.icon}</ListItemIcon>
-                  <ListItemText>{tab.label}</ListItemText>
-                </MenuItem>
-              ))}
-            </Menu>
-          </Box>
-        )}
-        <Box sx={{ flex: compactNav ? 1 : '0 0 auto' }} />
-        <IconButton size="small" color="inherit" aria-label={uiText('Toolbar', '工具栏')}
-          title={uiText('Toolbar', '工具栏')} aria-controls="dashboard-tools" aria-expanded={showTools} onClick={() => setShowTools(!showTools)}
-          sx={{ display: { xs: 'inline-flex', md: 'none' }, bgcolor: showTools ? 'action.selected' : undefined }}>
-          <MoreHorizIcon fontSize="small" />
-        </IconButton>
-        <Box id="dashboard-tools" sx={{
-          display: { xs: showTools ? 'flex' : 'none', md: 'flex' },
-          order: { xs: 1, md: 0 }, flexBasis: { xs: '100%', md: 'auto' }, gap: 0.5,
-          alignItems: 'center', flexWrap: 'wrap', py: { xs: 0.5, md: 0 },
-        }}>
-          {/* The ONLY workspace control in the app bar: a single icon in the fixed
-              utility cluster, deliberately not a labelled tab in the flexible nav
-              region (that is what crowded the bar in the reverted d536433f1). Every
-              other workspace affordance — switching, closing, renaming — lives in
-              the WorkspaceTabBar row below, which only appears once a second
-              workspace exists. */}
-          <Tooltip title={uiText('New workspace — an independent view and set of search filters', '新建工作区，单独保存当前视图和筛选条件')}>
-            <IconButton
-              size="small"
-              color="inherit"
-              onClick={addWorkspace}
-              aria-label={uiText('New workspace', '新建工作区')}
-            >
-              <TabIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title={uiText('Keyboard shortcuts', '键盘快捷键')}>
-            <IconButton size="small" color="inherit" onClick={onShowShortcuts} aria-label={uiText('Keyboard shortcuts', '键盘快捷键')}>
-              <KeyboardIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title={uiText('Server clock (freeze / advance time)', '服务器时钟（冻结或推进时间）')}>
-            <IconButton size="small" color="inherit" onClick={() => setClockOpen(true)} aria-label={uiText('Server clock', '服务器时钟')}>
-              <AccessTimeIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title={uiText('Explain unmatched requests', '分析未匹配的请求')}>
-            <IconButton size="small" color="inherit" onClick={() => setExplainOpen(true)} aria-label={uiText('Explain unmatched requests', '分析未匹配的请求')}>
-              <TroubleshootIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title={uiText('Matcher test playground — try a request against a candidate expectation', '预览规则匹配，检查示例请求能否命中指定规则')}>
-            <IconButton size="small" color="inherit" onClick={() => setPlaygroundOpen(true)} aria-label={uiText('Matcher test playground', '预览规则匹配')}>
-              <RuleIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title={uiText('Server configuration', '服务器配置')}>
-            <IconButton size="small" color="inherit" onClick={() => setConfigOpen(true)} aria-label={uiText('Server configuration', '服务器配置')}>
-              <SettingsIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          {/* Master switch over every panel's Follow control. The panels run in
-              console order and each owns whether it follows the newest entry, but
-              "stop everything moving" should not be four separate clicks. Toggling
-              this re-syncs them all; a panel may diverge again afterwards. */}
-          <Tooltip title={autoScrollAction}>
-            <IconButton size="small" color="inherit" onClick={toggleAutoScroll} aria-label={autoScrollAction}>
-              {autoScroll ? <PauseIcon fontSize="small" /> : <PlayArrowIcon fontSize="small" />}
-            </IconButton>
-          </Tooltip>
-          {mode !== null && (
-            <Tooltip
-              title={MODE_TOOLTIPS[mode]}
-              open={modeTooltipOpen && !modeMenuOpen}
-              onOpen={() => setModeTooltipOpen(true)}
-              onClose={() => setModeTooltipOpen(false)}
-            >
-              <Select
-                value={mode}
-                onChange={handleModeChange}
-                open={modeMenuOpen}
-                onOpen={() => setModeMenuOpen(true)}
-                onClose={() => setModeMenuOpen(false)}
-                size="small"
-                aria-label={uiText('Operating mode', '运行模式')}
+                color="info"
+                variant="outlined"
                 sx={{
-                  color: 'inherit',
                   fontSize: '0.7rem',
-                  height: 28,
-                  '.MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255, 255, 255, 0.3)' },
-                  '.MuiSvgIcon-root': { color: 'inherit' },
+                  ...(themeMode === 'light' ? {
+                    color: 'rgba(255,255,255,0.9)',
+                    borderColor: 'rgba(255,255,255,0.4)',
+                    '& .MuiChip-label': { color: 'rgba(255,255,255,0.9)' },
+                  } : {}),
                 }}
-              >
-                {MOCK_SERVER_MODES.map((m) => (
-                  <MenuItem key={m} value={m} sx={{ fontSize: '0.8rem' }}>
-                    {MODE_LABELS[m]}
-                  </MenuItem>
-                ))}
-              </Select>
+              />
             </Tooltip>
           )}
-          <Tooltip title={uiText('Import / export', '导入和导出')}>
-            <IconButton
-              size="small"
-              color="inherit"
-              aria-label={uiText('Import / export tools', '导入和导出工具')}
-              onClick={(e) => setToolsAnchorEl(e.currentTarget)}
-            >
-              <BuildIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title={uiText('Clear', '清空')}>
-            <IconButton
-              size="small"
-              color="inherit"
-              aria-label={uiText('Clear logs, expectations, or reset server', '清空请求记录及相关日志、清空 Mock 规则或重置服务器')}
-              onClick={(e) => setAnchorEl(e.currentTarget)}
-            >
-              <DeleteSweepIcon fontSize="small" />
-            </IconButton>
+          <Typography noWrap title={current.label} sx={{ flex: 1, minWidth: 0, ml: { xs: 0.5, sm: 1.5 }, pl: { sm: 2 },
+            borderLeft: { sm: '1px solid #ffffff40' }, fontSize: '0.85rem', fontWeight: 600 }}>
+            {current.label}
+          </Typography>
+          <Tooltip title={uiText('New workspace — an independent view and set of search filters', '新建工作区，单独保存当前视图和筛选条件')}>
+            <Button size="small" color="inherit" onClick={addWorkspace} aria-label={uiText('New workspace', '新建工作区')}
+              sx={{ minWidth: 30, gap: 0.75, textTransform: 'none' }}>
+              <TabIcon fontSize="small" />
+              <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>{uiText('New workspace', '新建工作区')}</Box>
+            </Button>
           </Tooltip>
           <DashboardSession />
-        </Box>
-        <Tooltip title={uiText(`Switch to ${themeMode === 'dark' ? 'light' : 'dark'} mode`, `切换到${themeMode === 'dark' ? '浅色' : '深色'}模式`)}>
-          <IconButton size="small" color="inherit" onClick={toggleTheme} aria-label={uiText(`Switch to ${themeMode === 'dark' ? 'light' : 'dark'} mode`, `切换到${themeMode === 'dark' ? '浅色' : '深色'}模式`)}>
-            {themeMode === 'dark' ? <LightModeIcon fontSize="small" /> : <DarkModeIcon fontSize="small" />}
-          </IconButton>
-        </Tooltip>
-        <Menu
-          anchorEl={anchorEl}
-          open={Boolean(anchorEl)}
-          onClose={() => setAnchorEl(null)}
+          <Tooltip title={uiText(`Switch to ${themeMode === 'dark' ? 'light' : 'dark'} mode`, `切换到${themeMode === 'dark' ? '浅色' : '深色'}模式`)}>
+            <IconButton size="small" color="inherit" onClick={toggleTheme} aria-label={uiText(`Switch to ${themeMode === 'dark' ? 'light' : 'dark'} mode`, `切换到${themeMode === 'dark' ? '浅色' : '深色'}模式`)}>
+              {themeMode === 'dark' ? <LightModeIcon fontSize="small" /> : <DarkModeIcon fontSize="small" />}
+            </IconButton>
+          </Tooltip>
+        </Toolbar>
+      </MuiAppBar>
+
+      <Sidebar mobile={mobile} open={drawerOpen} onClose={() => setDrawerOpen(false)} compact={compact}>
+        <Box className="nav-heading">{uiText('Workspace', '工作台')}</Box>
+        {primaryViews.map(shortcut)}
+        <Divider />
+        <Box className="nav-heading">{uiText('Debugging', '调试工具')}</Box>
+        <NavAction icon={<TroubleshootIcon />} label={uiText('Match analysis', '匹配分析')}
+          ariaLabel={uiText('Explain unmatched requests', '分析未匹配的请求')}
+          hint={uiText('Find why a request missed its rule', '找出请求没有命中规则的原因')} onClick={() => setExplainOpen(true)} />
+        <NavAction icon={<RuleIcon />} label={uiText('Test matcher', '匹配预览')}
+          ariaLabel={uiText('Matcher test playground', '预览规则匹配')}
+          hint={uiText('Compare a sample request with a rule before saving', '用示例请求预览匹配结果，无需注册规则')} onClick={() => setPlaygroundOpen(true)} />
+        {shortcut('library')}
+        <NavAction icon={<BuildIcon />} label={uiText('Import / export', '导入与导出')}
+          ariaLabel={uiText('Import / export tools', '导入和导出工具')} menu
+          hint={uiText('Import an API definition, export a contract or compare requests', '导入接口定义、导出契约或对比请求')}
+          onClick={event => setToolsAnchorEl(event.currentTarget)} />
+        <Divider />
+        <NavAction icon={<AppsIcon />} label={uiText('Advanced features', '更多功能')}
+          expanded={advanced && !compact} current={isAdvanced ? 'true' : undefined}
+          hint={uiText('Browse all views by category', '按分类浏览全部功能，包括断点、验证、性能测试和 AI')}
+          onClick={() => { setCollapsed(false); setAdvancedOpen(compact || !advanced); }} />
+        {advanced && !compact && (
+          <Box sx={{ pl: 1, borderLeft: 1, borderColor: 'divider', ml: 2.5, my: 0.25 }}>
+            {NAV_GROUPS.map(group => (
+              <NavAction key={group.id} icon={group.icon} label={group.label} ariaLabel={group.ariaLabel}
+                hint={group.tabs.map(tab => tab.label).join(' / ')}
+                menu expanded={openGroupId === group.id} current={activeGroupIds.has(group.id) ? 'true' : undefined}
+                onClick={e => handleOpenGroup(group.id, e.currentTarget)} />
+            ))}
+          </Box>
+        )}
+        <Box sx={{ flex: 1 }} />
+        <Divider />
+        {shortcut('get-started')}
+        <NavAction icon={<SettingsIcon />} label={uiText('Server tools', '系统工具')}
+          hint={uiText('Mode, configuration, shortcuts and data management', '管理运行模式、配置、快捷键和服务器数据')}
+          expanded={showTools && !compact} onClick={event => {
+            setCollapsed(false);
+            setShowTools(compact || !showTools);
+            if (compact || !showTools) {
+              const nav = event.currentTarget.closest('nav');
+              requestAnimationFrame(() => nav?.scrollTo?.(0, nav.scrollHeight));
+            }
+          }} />
+        {showTools && !compact && (
+          <Box sx={{ flexShrink: 0 }}>
+            <NavAction icon={<TuneIcon />} label={uiText('Server configuration', '服务器配置')}
+              hint={uiText('Inspect the active server configuration', '查看当前服务器的配置参数')} onClick={() => setConfigOpen(true)} />
+            <NavAction icon={<KeyboardIcon />} label={uiText('Keyboard shortcuts', '键盘快捷键')}
+              hint={uiText('Press ? to view shortcuts', '按 ? 也可以查看快捷键')} onClick={onShowShortcuts} />
+            <NavAction icon={<AccessTimeIcon />} label={uiText('Server clock', '服务器时钟')}
+              hint={uiText('Freeze or advance server time for all users', '冻结或推进服务器时间，会影响其他使用者')} onClick={() => setClockOpen(true)} />
+            <NavAction icon={autoScroll ? <PauseIcon /> : <PlayArrowIcon />} label={autoScroll ? uiText('Pause scrolling', '暂停自动滚动') : uiText('Resume scrolling', '恢复自动滚动')}
+              ariaLabel={autoScrollAction}
+              hint={uiText('Control automatic scrolling across all lists', '仅影响列表滚动，不会停止接收请求')} onClick={toggleAutoScroll} />
+            {mode !== null && <Box className="nav-heading">{uiText('Server-wide mode', '运行模式（全局生效）')}</Box>}
+            {mode !== null && (
+              <Tooltip
+                title={MODE_TOOLTIPS[mode]}
+                open={modeTooltipOpen && !modeMenuOpen}
+                onOpen={() => setModeTooltipOpen(true)}
+                onClose={() => setModeTooltipOpen(false)}
+              >
+                <Select
+                  value={mode}
+                  onChange={handleModeChange}
+                  open={modeMenuOpen}
+                  onOpen={() => setModeMenuOpen(true)}
+                  onClose={() => setModeMenuOpen(false)}
+                  size="small"
+                  inputProps={{ 'aria-label': uiText('Operating mode', '运行模式') }}
+                  fullWidth
+                  sx={{ fontSize: '0.78rem', my: 0.5 }}
+                >
+                  {MOCK_SERVER_MODES.map((m) => (
+                    <MenuItem key={m} value={m} title={MODE_TOOLTIPS[m]} sx={{ fontSize: '0.8rem' }}>
+                      {MODE_LABELS[m]}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </Tooltip>
+            )}
+            <Divider />
+            <NavAction icon={<DeleteSweepIcon />} label={uiText('Clear or reset', '清空与重置')}
+              ariaLabel={uiText('Clear logs, expectations, or reset server', '清空请求记录及相关日志、清空 Mock 规则或重置服务器')}
+              hint={uiText('Destructive actions affect all users on this server', '会影响所有用户，清空前请先备份规则')}
+              danger menu onClick={event => setAnchorEl(event.currentTarget)} />
+          </Box>
+        )}
+      </Sidebar>
+      <Menu anchorEl={groupMenuAnchorEl} open={Boolean(groupMenuAnchorEl)} onClose={handleCloseGroupMenu}
+        anchorOrigin={{ vertical: 'top', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'left' }}>
+        {(NAV_GROUPS.find(group => group.id === openGroupId)?.tabs ?? []).map(tab => (
+          <MenuItem key={tab.value} selected={view === tab.value} aria-current={view === tab.value ? 'page' : undefined}
+            aria-label={tab.ariaLabel} onClick={() => handleSelectView(tab.value)}>
+            <ListItemIcon>{tab.icon}</ListItemIcon>
+            <Tooltip describeChild placement="right" title={tab.description ?? tab.label}>
+              <ListItemText>{tab.label}</ListItemText>
+            </Tooltip>
+          </MenuItem>
+        ))}
+      </Menu>
+      <Menu
+        anchorEl={anchorEl}
+        open={Boolean(anchorEl)}
+        onClose={() => setAnchorEl(null)}
+      >
+        <MenuItem
+          title={uiText('Remove request history and logs, keeping rules', '删除全部请求记录和日志，保留 Mock 规则')}
+          onClick={() => {
+            setAnchorEl(null);
+            setConfirm({
+              title: CLEAR_LOGS_CONFIRM_TITLE,
+              message: CLEAR_LOGS_CONFIRM_MESSAGE,
+              confirmLabel: CLEAR_LOGS_CONFIRM_LABEL,
+              onConfirm: () => { void onClearLogs(); },
+            });
+          }}
         >
-          <MenuItem
-            onClick={() => {
-              setAnchorEl(null);
-              setConfirm({
-                title: CLEAR_LOGS_CONFIRM_TITLE,
-                message: CLEAR_LOGS_CONFIRM_MESSAGE,
-                confirmLabel: CLEAR_LOGS_CONFIRM_LABEL,
-                onConfirm: () => { void onClearLogs(); },
-              });
-            }}
-          >
-            <ListItemIcon><LayersClearIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{CLEAR_LOGS_MENU_LABEL}</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
-              setAnchorEl(null);
-              setConfirm({
-                title: uiText('Clear all expectations?', '清空所有 Mock 规则？'),
-                message: uiText('This removes every registered expectation from the server. Recorded requests and logs are kept. This cannot be undone.', '此操作会删除服务器中已注册的全部 Mock 规则，保留请求记录和日志。删除后无法撤销。'),
-                confirmLabel: uiText('Clear expectations', '清空 Mock 规则'),
-                onConfirm: () => { void onClearExpectations(); },
-              });
-            }}
-          >
-            <ListItemIcon><LayersClearIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{uiText('Clear Server Expectations', '清空服务器的 Mock 规则')}</ListItemText>
-          </MenuItem>
-          <Divider />
-          <MenuItem
-            onClick={() => {
-              setAnchorEl(null);
-              setConfirm({
-                title: uiText('Reset the entire server?', '重置整个服务器？'),
-                message: uiText('This clears ALL expectations, recorded requests and logs, and resets server state. This cannot be undone.', '此操作会清空所有 Mock 规则、请求记录和日志，并重置服务器状态。操作无法撤销。'),
-                confirmLabel: uiText('Reset server', '重置服务器'),
-                onConfirm: () => { void onClearServer(); },
-              });
-            }}
-            sx={{ color: 'error.main' }}
-          >
-            <ListItemIcon><RestartAltIcon fontSize="small" color="error" /></ListItemIcon>
-            <ListItemText>{uiText('Reset Server (all)', '重置服务器')}</ListItemText>
-          </MenuItem>
-        </Menu>
-        <Menu
-          anchorEl={toolsAnchorEl}
-          open={Boolean(toolsAnchorEl)}
-          onClose={() => setToolsAnchorEl(null)}
+          <ListItemIcon><LayersClearIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>{CLEAR_LOGS_MENU_LABEL}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          title={uiText('Remove all mock rules, keeping request history', '删除全部 Mock 规则，保留请求记录')}
+          onClick={() => {
+            setAnchorEl(null);
+            setConfirm({
+              title: uiText('Clear all expectations?', '清空所有 Mock 规则？'),
+              message: uiText('This removes every registered expectation from the server. Recorded requests and logs are kept. This cannot be undone.', '此操作会删除服务器中已注册的全部 Mock 规则，保留请求记录和日志。删除后无法撤销。'),
+              confirmLabel: uiText('Clear expectations', '清空 Mock 规则'),
+              onConfirm: () => { void onClearExpectations(); },
+            });
+          }}
         >
-          <MenuItem
-            onClick={() => {
-              setOpenApiOpen(true);
-              setToolsAnchorEl(null);
-            }}
-          >
-            <ListItemIcon><UploadFileIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{uiText('Import OpenAPI…', '导入 OpenAPI…')}</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
-              setWsdlOpen(true);
-              setToolsAnchorEl(null);
-            }}
-          >
-            <ListItemIcon><UploadFileIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{uiText('Import WSDL…', '导入 WSDL…')}</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
-              setGraphqlOpen(true);
-              setToolsAnchorEl(null);
-            }}
-          >
-            <ListItemIcon><UploadFileIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{uiText('Import GraphQL Schema…', '导入 GraphQL 模式…')}</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
-              setPactOpen(true);
-              setToolsAnchorEl(null);
-            }}
-          >
-            <ListItemIcon><DownloadIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{uiText('Pact Contract (export / verify)…', 'Pact 契约（导出或验证）…')}</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
-              setOidcOpen(true);
-              setToolsAnchorEl(null);
-            }}
-          >
-            <ListItemIcon><VpnKeyIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{uiText('Mock OIDC Provider…', '模拟 OIDC 提供方…')}</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
-              setSamlOpen(true);
-              setToolsAnchorEl(null);
-            }}
-          >
-            <ListItemIcon><VpnKeyIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{uiText('Mock SAML Provider…', '模拟 SAML 提供方…')}</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
-              setScimOpen(true);
-              setToolsAnchorEl(null);
-            }}
-          >
-            <ListItemIcon><VpnKeyIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{uiText('Mock SCIM Provider…', '模拟 SCIM 提供方…')}</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
-              setAsyncApiOpen(true);
-              setToolsAnchorEl(null);
-            }}
-          >
-            <ListItemIcon><HubIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{uiText('AsyncAPI Broker Mock…', '模拟 AsyncAPI 消息代理…')}</ListItemText>
-          </MenuItem>
-          <Divider />
-          <MenuItem
-            onClick={() => {
-              setCrudOpen(true);
-              setToolsAnchorEl(null);
-            }}
-          >
-            <ListItemIcon><StorageIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{uiText('Register CRUD Resource…', '注册 CRUD 资源…')}</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
-              setFileStoreOpen(true);
-              setToolsAnchorEl(null);
-            }}
-          >
-            <ListItemIcon><FolderOpenIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{uiText('Mock File Store…', '模拟文件存储…')}</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
-              setDiffOpen(true);
-              setToolsAnchorEl(null);
-            }}
-          >
-            <ListItemIcon><CompareArrowsIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{uiText('Diff Two Requests…', '比较两个请求…')}</ListItemText>
-          </MenuItem>
-          <MenuItem
-            onClick={() => {
-              setBaselineOpen(true);
-              setToolsAnchorEl(null);
-            }}
-          >
-            <ListItemIcon><CompareArrowsIcon fontSize="small" /></ListItemIcon>
-            <ListItemText>{uiText('Compare Against Baseline…', '与基线比较…')}</ListItemText>
-          </MenuItem>
-        </Menu>
-        <OpenApiImportDialog
-          open={openApiOpen}
-          onClose={() => setOpenApiOpen(false)}
-          connectionParams={connectionParams}
-        />
-        <WsdlImportDialog
-          open={wsdlOpen}
-          onClose={() => setWsdlOpen(false)}
-          connectionParams={connectionParams}
-        />
-        <GraphqlImportDialog
-          open={graphqlOpen}
-          onClose={() => setGraphqlOpen(false)}
-          connectionParams={connectionParams}
-        />
-        <PactExportDialog
-          open={pactOpen}
-          onClose={() => setPactOpen(false)}
-          connectionParams={connectionParams}
-        />
-        {/* Mode errors are surfaced through the app-wide notification store */}
-      </Toolbar>
+          <ListItemIcon><LayersClearIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>{uiText('Clear Server Expectations', '清空服务器的 Mock 规则')}</ListItemText>
+        </MenuItem>
+        <Divider />
+        <MenuItem
+          title={uiText('Remove all rules, requests and logs', '清空全部规则、请求记录和日志，重置服务器状态')}
+          onClick={() => {
+            setAnchorEl(null);
+            setConfirm({
+              title: uiText('Reset the entire server?', '重置整个服务器？'),
+              message: uiText('This clears ALL expectations, recorded requests and logs, and resets server state. This cannot be undone.', '此操作会清空所有 Mock 规则、请求记录和日志，并重置服务器状态。操作无法撤销。'),
+              confirmLabel: uiText('Reset server', '重置服务器'),
+              onConfirm: () => { void onClearServer(); },
+            });
+          }}
+          sx={{ color: 'error.main' }}
+        >
+          <ListItemIcon><RestartAltIcon fontSize="small" color="error" /></ListItemIcon>
+          <ListItemText>{uiText('Reset Server (all)', '重置服务器')}</ListItemText>
+        </MenuItem>
+      </Menu>
+      <Menu
+        anchorEl={toolsAnchorEl}
+        open={Boolean(toolsAnchorEl)}
+        onClose={() => setToolsAnchorEl(null)}
+      >
+        <MenuItem
+          title={uiText('Create rules from an OpenAPI document', '从 OpenAPI 或 Swagger 文档生成规则')}
+          onClick={() => {
+            setOpenApiOpen(true);
+            setToolsAnchorEl(null);
+          }}
+        >
+          <ListItemIcon><UploadFileIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>{uiText('Import OpenAPI…', '导入 OpenAPI…')}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          title={uiText('Create rules for SOAP operations', '根据 WSDL 文件模拟 SOAP 接口')}
+          onClick={() => {
+            setWsdlOpen(true);
+            setToolsAnchorEl(null);
+          }}
+        >
+          <ListItemIcon><UploadFileIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>{uiText('Import WSDL…', '导入 WSDL…')}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          title={uiText('Import a GraphQL schema', '通过 GraphQL 模式导入接口定义')}
+          onClick={() => {
+            setGraphqlOpen(true);
+            setToolsAnchorEl(null);
+          }}
+        >
+          <ListItemIcon><UploadFileIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>{uiText('Import GraphQL Schema…', '导入 GraphQL 模式…')}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          title={uiText('Export or verify a contract', '导出或验证服务之间的 Pact 契约')}
+          onClick={() => {
+            setPactOpen(true);
+            setToolsAnchorEl(null);
+          }}
+        >
+          <ListItemIcon><DownloadIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>{uiText('Pact Contract (export / verify)…', 'Pact 契约（导出或验证）…')}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          title={uiText('Simulate OpenID Connect sign-in', '模拟 OpenID Connect 登录服务')}
+          onClick={() => {
+            setOidcOpen(true);
+            setToolsAnchorEl(null);
+          }}
+        >
+          <ListItemIcon><VpnKeyIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>{uiText('Mock OIDC Provider…', '模拟 OIDC 提供方…')}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          title={uiText('Simulate single sign-on', '模拟 SAML 单点登录')}
+          onClick={() => {
+            setSamlOpen(true);
+            setToolsAnchorEl(null);
+          }}
+        >
+          <ListItemIcon><VpnKeyIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>{uiText('Mock SAML Provider…', '模拟 SAML 提供方…')}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          title={uiText('Simulate identity provisioning', '模拟用户与用户组同步')}
+          onClick={() => {
+            setScimOpen(true);
+            setToolsAnchorEl(null);
+          }}
+        >
+          <ListItemIcon><VpnKeyIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>{uiText('Mock SCIM Provider…', '模拟 SCIM 提供方…')}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          title={uiText('Simulate message brokers', '通过 AsyncAPI 模拟消息服务')}
+          onClick={() => {
+            setAsyncApiOpen(true);
+            setToolsAnchorEl(null);
+          }}
+        >
+          <ListItemIcon><HubIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>{uiText('AsyncAPI Broker Mock…', '模拟 AsyncAPI 消息代理…')}</ListItemText>
+        </MenuItem>
+        <Divider />
+        <MenuItem
+          title={uiText('Create endpoints for storing and updating records', '快速创建支持增删改查的模拟接口')}
+          onClick={() => {
+            setCrudOpen(true);
+            setToolsAnchorEl(null);
+          }}
+        >
+          <ListItemIcon><StorageIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>{uiText('Register CRUD Resource…', '注册 CRUD 资源…')}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          title={uiText('Simulate file operations', '模拟文件上传、下载和存储')}
+          onClick={() => {
+            setFileStoreOpen(true);
+            setToolsAnchorEl(null);
+          }}
+        >
+          <ListItemIcon><FolderOpenIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>{uiText('Mock File Store…', '模拟文件存储…')}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          title={uiText('Inspect differences between two requests', '选择两条请求并查看差异')}
+          onClick={() => {
+            setDiffOpen(true);
+            setToolsAnchorEl(null);
+          }}
+        >
+          <ListItemIcon><CompareArrowsIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>{uiText('Diff Two Requests…', '比较两个请求…')}</ListItemText>
+        </MenuItem>
+        <MenuItem
+          title={uiText('Compare requests with a saved baseline', '检查请求与已保存基线之间的差异')}
+          onClick={() => {
+            setBaselineOpen(true);
+            setToolsAnchorEl(null);
+          }}
+        >
+          <ListItemIcon><CompareArrowsIcon fontSize="small" /></ListItemIcon>
+          <ListItemText>{uiText('Compare Against Baseline…', '与基线比较…')}</ListItemText>
+        </MenuItem>
+      </Menu>
+      <OpenApiImportDialog
+        open={openApiOpen}
+        onClose={() => setOpenApiOpen(false)}
+        connectionParams={connectionParams}
+      />
+      <WsdlImportDialog
+        open={wsdlOpen}
+        onClose={() => setWsdlOpen(false)}
+        connectionParams={connectionParams}
+      />
+      <GraphqlImportDialog
+        open={graphqlOpen}
+        onClose={() => setGraphqlOpen(false)}
+        connectionParams={connectionParams}
+      />
+      <PactExportDialog
+        open={pactOpen}
+        onClose={() => setPactOpen(false)}
+        connectionParams={connectionParams}
+      />
+      {/* Mode errors are surfaced through the app-wide notification store */}
       <ClockDialog open={clockOpen} onClose={() => setClockOpen(false)} connectionParams={connectionParams} />
       <ConfigurationDialog open={configOpen} onClose={() => setConfigOpen(false)} connectionParams={connectionParams} />
       <ExplainUnmatchedDialog open={explainOpen} onClose={() => setExplainOpen(false)} connectionParams={connectionParams} />
@@ -934,6 +850,6 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
         onConfirm={() => confirm?.onConfirm()}
         onClose={() => setConfirm(null)}
       />
-    </MuiAppBar>
+    </>
   );
 }

@@ -26,9 +26,9 @@ describe('view + search persistence', () => {
   });
 
   describe('initial view restoration', () => {
-    it('defaults to get-started on a genuine first visit (nothing persisted)', async () => {
+    it('defaults to composer on a genuine first visit (nothing persisted)', async () => {
       const store = await freshStore();
-      expect(store.getState().view).toBe('get-started');
+      expect(store.getState().view).toBe('composer');
     });
 
     it('restores a previously-persisted view from localStorage', async () => {
@@ -37,10 +37,10 @@ describe('view + search persistence', () => {
       expect(store.getState().view).toBe('contract');
     });
 
-    it('ignores an invalid persisted view and falls back to get-started', async () => {
+    it('ignores an invalid persisted view and falls back to composer', async () => {
       globalThis.localStorage.setItem('mockserver-view', 'totally-bogus');
       const store = await freshStore();
-      expect(store.getState().view).toBe('get-started');
+      expect(store.getState().view).toBe('composer');
     });
 
     it('migrates a legacy persisted view value', async () => {
@@ -65,10 +65,10 @@ describe('view + search persistence', () => {
       expect(store.getState().view).toBe('drift');
     });
 
-    it('an invalid hash with nothing persisted falls back to get-started', async () => {
+    it('an invalid hash with nothing persisted falls back to composer', async () => {
       globalThis.location.hash = '#/nonsense';
       const store = await freshStore();
-      expect(store.getState().view).toBe('get-started');
+      expect(store.getState().view).toBe('composer');
     });
 
     it('accepts a hash without a leading slash', async () => {

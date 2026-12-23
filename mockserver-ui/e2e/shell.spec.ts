@@ -2,7 +2,7 @@ import { test, expect, type APIRequestContext, type Locator, type Page } from '@
 import { requireOrSkip } from './ci-guard';
 
 // Real-browser e2e coverage of the dashboard SHELL against a live MockServer:
-// the title bar (navigation menus, every icon control, the tools / clear menus,
+// the app shell (navigation menus, every icon control, the tools / clear menus,
 // the operating-mode selector, theme and follow toggles, workspaces), the Metrics
 // view against real traffic, the Get Started landing page, connection-loss
 // handling, keyboard-only use, and narrow-window layout of every top-level view.
@@ -257,7 +257,8 @@ test.describe('Metrics view', () => {
 test.describe('title bar', () => {
   test('every icon control has an accessible name, opens its dialog, and Escape closes it back to the trigger', async ({ page }) => {
     await openDashboard(page);
-    const header = page.locator('header');
+    await expect(page.getByRole('button', { name: 'Server clock' })).toBeHidden();
+    await page.getByRole('button', { name: 'Server tools' }).click();
     const dialogs: [string, string | RegExp][] = [
       ['Keyboard shortcuts', 'Keyboard Shortcuts'],
       ['Server clock', 'Server Clock'],
@@ -267,7 +268,7 @@ test.describe('title bar', () => {
       ['Server configuration', 'Server Configuration'],
     ];
     for (const [button, title] of dialogs) {
-      const trigger = header.getByRole('button', { name: button, exact: true });
+      const trigger = page.getByRole('button', { name: button, exact: true });
       await trigger.click();
       const dialog = page.getByRole('dialog', { name: title });
       await expect(dialog, `${button} opens its dialog`).toBeVisible();
@@ -275,11 +276,11 @@ test.describe('title bar', () => {
       await expect(dialog).toHaveCount(0);
       await expect(trigger, `focus returns to ${button}`).toBeFocused();
     }
-    // The remaining title-bar controls are present and named.
+    // Both header and sidebar controls remain reachable and named.
     for (const name of ['New workspace', 'Stop following new entries', 'Switch to light mode', 'Import / export tools', 'Clear logs, expectations, or reset server']) {
-      await expect(header.getByRole('button', { name, exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
     }
-    await expect(header.getByRole('combobox', { name: 'Operating mode' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Operating mode' })).toBeVisible();
   });
 
   test('Server clock freezes, advances and resets the real server clock', async ({ page, request }) => {
@@ -287,6 +288,7 @@ test.describe('title bar', () => {
     const clock = async () => (await (await request.get(`${ORIGIN}/mockserver/clock`)).json()) as Clock;
     try {
       await openDashboard(page);
+      await page.getByRole('button', { name: 'Server tools' }).click();
       await page.getByRole('button', { name: 'Server clock' }).click();
       const dialog = page.getByRole('dialog', { name: 'Server Clock' });
       await expect(dialog.getByText('live', { exact: true })).toBeVisible();
@@ -332,6 +334,7 @@ test.describe('title bar', () => {
 
   test('the shortcuts dialog lists the documented shortcuts and closes with its Close button', async ({ page }) => {
     await openDashboard(page);
+    await page.getByRole('button', { name: 'Server tools' }).click();
     await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
     const dialog = page.getByRole('dialog', { name: 'Keyboard Shortcuts' });
     for (const action of [
@@ -382,6 +385,7 @@ test.describe('title bar', () => {
     const original = ((await (await request.get(`${ORIGIN}/mockserver/mode`)).json()) as { mode: string }).mode;
     try {
       await openDashboard(page);
+      await page.getByRole('button', { name: 'Server tools' }).click();
       const select = page.getByRole('combobox', { name: 'Operating mode' });
       await expect(select).toHaveText(original);
 
@@ -436,6 +440,7 @@ test.describe('title bar', () => {
     const chips = (label: string) => page.getByText(label, { exact: true }).filter({ visible: true });
     await expect(chips('Following')).toHaveCount(3);
 
+    await page.getByRole('button', { name: 'Server tools' }).click();
     await page.getByRole('button', { name: 'Stop following new entries' }).click();
     await expect(chips('Following')).toHaveCount(0);
     await expect(chips('Follow')).toHaveCount(3);
@@ -456,6 +461,7 @@ test.describe('title bar', () => {
     await expect(tabs).toHaveCount(2);
 
     // The new workspace is active; navigate it somewhere else, then switch back.
+    await page.getByRole('button', { name: 'Advanced features' }).click();
     await page.getByRole('button', { name: 'Observe views' }).click();
     await page.getByRole('menuitem', { name: 'Metrics view' }).click();
     await expect(page).toHaveURL(/#\/metrics$/);
@@ -586,6 +592,7 @@ test.describe('clear menu', () => {
     await upsert(request, path);
     await request.get(`${ORIGIN}${path}`);
     await openDashboard(page);
+    await page.getByRole('button', { name: 'Server tools' }).click();
     const clear = page.getByRole('button', { name: 'Clear logs, expectations, or reset server' });
 
     await clear.click();
@@ -614,6 +621,7 @@ test.describe('clear menu', () => {
     const log = page.getByRole('log').filter({ visible: true });
     await expect(log.getByText('CREATED_EXPECTATION').first()).toBeVisible();
 
+    await page.getByRole('button', { name: 'Server tools' }).click();
     await page.getByRole('button', { name: 'Clear logs, expectations, or reset server' }).click();
     await page.getByRole('menuitem', { name: 'Clear Server Logs' }).click();
     await page.getByRole('dialog', { name: 'Clear server logs?' }).getByRole('button', { name: 'Clear logs' }).click();
@@ -635,6 +643,7 @@ test.describe('clear menu', () => {
     const shown = page.getByText(`/shell/cleared-${stamp}-a`).filter({ visible: true });
     await expect(shown.first()).toBeVisible();
 
+    await page.getByRole('button', { name: 'Server tools' }).click();
     await page.getByRole('button', { name: 'Clear logs, expectations, or reset server' }).click();
     await page.getByRole('menuitem', { name: 'Clear Server Logs' }).click();
     const confirm = page.getByRole('dialog', { name: 'Clear server logs?' });
@@ -703,13 +712,15 @@ test.describe('keyboard', () => {
 
   test('the grouped navigation works with the keyboard alone: Enter opens a group, arrows move, Enter selects, Escape closes', async ({ page }) => {
     await openDashboard(page);
+    await tabTo(page, page.getByRole('button', { name: 'Advanced features' }));
+    await page.keyboard.press('Enter');
     const observe = page.getByRole('button', { name: 'Observe views' });
     await tabTo(page, observe);
     await page.keyboard.press('Enter');
     const menu = page.getByRole('menu');
     await expect(menu).toBeVisible();
     // The open (modal) menu hides the rest of the page from the a11y tree, so read the attribute directly.
-    await expect(page.locator('button[aria-label="Observe views"]')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('[aria-label="Observe views"]')).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
     await expect(observe).toBeFocused();
@@ -731,26 +742,44 @@ test.describe('keyboard', () => {
     await page.keyboard.press('Enter');
   });
 
-  test('the collapsed (hamburger) navigation at 1024px works with the keyboard alone', async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 700 });
+  test('the narrow drawer and all navigation groups work with the keyboard alone', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 900 });
     await openDashboard(page);
     const burger = page.getByRole('button', { name: 'Open navigation menu' });
+    const nav = page.getByRole('navigation', { name: 'Console navigation' });
     await tabTo(page, burger);
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('menuitem')).toHaveCount(22); // 21 views, Trace listed under Observe and AI
+    await expect(nav).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('menu')).toHaveCount(0);
+    await expect(nav).toBeHidden();
     await expect(burger).toBeFocused();
 
     await page.keyboard.press('Enter');
-    await page.getByRole('menuitem', { name: 'Service chaos view' }).focus();
+    await tabTo(page, nav.getByRole('button', { name: 'Advanced features' }));
     await page.keyboard.press('Enter');
+    let entries = 0;
+    for (const group of new Set(VIEWS.map((view) => view.group))) {
+      const trigger = nav.getByRole('button', { name: group });
+      await trigger.press('Enter');
+      const menu = page.getByRole('menu');
+      await expect(menu).toBeVisible();
+      entries += await menu.getByRole('menuitem').count();
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    }
+    expect(entries).toBe(22); // Trace belongs to both Observe and AI.
+    await nav.getByRole('button', { name: 'Resilience views' }).press('Enter');
+    await page.getByRole('menuitem', { name: 'Service chaos view' }).press('Enter');
     await expect(page).toHaveURL(/#\/chaos$/);
-    await expect(page.locator('header')).toContainText('Chaos');
+    await expect(nav).toBeHidden();
+    await expect(page.getByTestId('view-description')).toHaveText(/^Inject latency, errors/);
   });
 
-  test('every title-bar dialog opens from the keyboard and Escape returns focus', async ({ page }) => {
+  test('the sidebar clear and configuration dialogs open from the keyboard and Escape returns focus', async ({ page }) => {
     await openDashboard(page);
+    await tabTo(page, page.getByRole('button', { name: 'Server tools' }));
+    await page.keyboard.press('Enter');
     const clear = page.getByRole('button', { name: 'Clear logs, expectations, or reset server' });
     await tabTo(page, clear);
     await page.keyboard.press('Enter');
@@ -770,10 +799,10 @@ test.describe('keyboard', () => {
     await expect(config).toBeFocused();
   });
 
-  test('every top-level view has keyboard-reachable content after the title bar', async ({ page }) => {
+  test('every top-level view has keyboard-reachable content after the sidebar', async ({ page }) => {
     test.setTimeout(120_000);
     await openDashboard(page, 'get-started');
-    const clear = page.getByRole('button', { name: 'Clear logs, expectations, or reset server' });
+    const nav = page.getByRole('navigation', { name: 'Console navigation' });
     // MCP Health is read-only and has no controls until MCP traffic is captured.
     for (const view of VIEWS.filter((v) => v.hash !== 'mcp-health')) {
       await goToView(page, view.hash);
@@ -781,14 +810,14 @@ test.describe('keyboard', () => {
       else await expect(page.getByRole('heading', { name: 'Welcome to MockServer' })).toBeVisible();
       // Lazy views mount after the description bar, so retry until the content is in.
       await expect(async () => {
-        await clear.focus();
+        await nav.getByRole('button').last().focus();
         await page.keyboard.press('Tab');
         const where = await page.evaluate(() => {
           const a = document.activeElement as HTMLElement | null;
-          if (!a || a === document.body || a.closest('header')) return '';
+          if (!a || a === document.body || a.closest('header, nav')) return '';
           return `${a.tagName} ${a.getAttribute('aria-label') ?? a.textContent?.trim().slice(0, 30) ?? ''}`;
         });
-        expect(where, `${view.hash}: the first Tab after the title bar lands in the view`).not.toBe('');
+        expect(where, `${view.hash}: the first Tab after the sidebar lands in the view`).not.toBe('');
       }).toPass({ timeout: 10_000 });
     }
   });
@@ -812,6 +841,7 @@ test.describe('keyboard', () => {
 test('every view is reachable from its nav group, deep links load it, and Back returns to the previous view', async ({ page }) => {
   test.setTimeout(120_000);
   await openDashboard(page, 'get-started');
+  await page.getByRole('button', { name: 'Advanced features' }).click();
   for (const view of VIEWS) {
     await page.getByRole('button', { name: view.group }).click();
     await page.getByRole('menuitem', { name: view.item, exact: true }).click();
@@ -831,7 +861,7 @@ test('every view is reachable from its nav group, deep links load it, and Back r
   // An unknown hash falls back to a valid view rather than a blank page.
   await page.goto('./#/no-such-view');
   await expect(connectionChip(page, 'connected')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Observe views' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mocks view' })).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------
@@ -864,7 +894,7 @@ test.describe('Get Started', () => {
     await expect(dialog).toHaveCount(0);
   });
 
-  test('the "More in the tabs above" links navigate and the UI docs link opens the docs in a new tab', async ({ page }) => {
+  test('the additional navigation links navigate and the UI docs link opens the docs in a new tab', async ({ page }) => {
     await openDashboard(page, 'get-started');
     const more: [string, string][] = [
       ['Dashboard', 'dashboard'],
@@ -1007,7 +1037,8 @@ for (const { width, height, theme } of [
     await page.setViewportSize({ width, height });
     await openDashboard(page, 'get-started');
     await expect(page.getByRole('button', { name: theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode' })).toBeVisible();
-    const burger = page.getByRole('button', { name: 'Open navigation menu' });
+    const navControl = page.getByRole('button', { name: width < 900 ? 'Open navigation menu' : 'Collapse sidebar' });
+    const tools = page.getByRole('button', { name: 'Server tools' });
     const clear = page.getByRole('button', { name: 'Clear logs, expectations, or reset server' });
     for (const view of VIEWS) {
       await goToView(page, view.hash);
@@ -1018,8 +1049,16 @@ for (const { width, height, theme } of [
         return se.scrollWidth - se.clientWidth;
       });
       expect(overflow, `${view.hash}: page scrolls horizontally by ${overflow}px`).toBeLessThanOrEqual(0);
-      await expect(burger, `${view.hash}: nav menu on screen`).toBeInViewport();
+      await expect(navControl, `${view.hash}: navigation on screen`).toBeInViewport();
+      if (width < 900) await navControl.click();
+      await tools.click();
+      await clear.scrollIntoViewIfNeeded();
       await expect(clear, `${view.hash}: clear control on screen`).toBeInViewport();
+      await tools.click();
+      if (width < 900) {
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('navigation', { name: 'Console navigation' })).toBeHidden();
+      }
     }
   });
 }
@@ -1057,15 +1096,21 @@ test('E2E-SHELL-8: in light mode the title bar and primary-coloured text meet WC
   // The chip colour is opaque, so it can be compared with the bar directly.
   const chip = await connectionChip(page, 'connected').evaluate((el) => getComputedStyle(el).color);
   expect(ratio(chip, barColour), `connected chip ${chip} on ${barColour}`).toBeGreaterThanOrEqual(4.5);
-  // The active group's highlight is a translucent overlay; blend it over the bar.
-  const activeBg = await page.getByRole('button', { name: 'Observe views' }).evaluate((el) => getComputedStyle(el).backgroundColor);
+  // The active sidebar entry sits on the navigation surface, not the title bar.
+  const active = page.getByRole('button', { name: 'Dashboard view' });
+  await expect(active).toHaveAttribute('aria-current', 'page');
+  const [activeFg, activeBg, surface] = await active.evaluate((el) => {
+    let base = el.parentElement;
+    while (base && getComputedStyle(base).backgroundColor === 'rgba(0, 0, 0, 0)') base = base.parentElement;
+    return [getComputedStyle(el).color, getComputedStyle(el).backgroundColor, getComputedStyle(base ?? document.body).backgroundColor] as const;
+  });
   const blend = (fg: string, bg: string) => {
     const [r, g, b, a = 1] = (fg.match(/[\d.]+/g) ?? []).map(Number) as number[];
     const [R, G, B] = (bg.match(/[\d.]+/g) ?? []).map(Number) as number[];
     const mix = (x: number, y: number) => Math.round(x * a + y * (1 - a));
     return `rgb(${mix(r!, R!)}, ${mix(g!, G!)}, ${mix(b!, B!)})`;
   };
-  expect(ratio('rgb(255, 255, 255)', blend(activeBg, barColour)), `active group on ${activeBg}`).toBeGreaterThanOrEqual(4.5);
+  expect(ratio(activeFg, blend(activeBg, surface)), `active entry on ${activeBg}`).toBeGreaterThanOrEqual(4.5);
   // Primary-coloured text on the light page (the bar itself uses the primary colour).
   expect(ratio(barColour, 'rgb(250, 250, 250)'), `primary ${barColour} on the page`).toBeGreaterThanOrEqual(4.5);
 });

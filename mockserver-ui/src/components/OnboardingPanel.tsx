@@ -197,7 +197,7 @@ export default function OnboardingPanel({ connectionParams }: OnboardingPanelPro
         color="text.secondary"
         sx={{ mb: 2.5, fontSize: '0.875rem' }}
       >
-        {uiText('Mock, proxy, and debug HTTP, HTTPS, and other APIs. These are the key things you can do — open any one below, or use the tabs above for the full feature set.', '使用 MockServer 模拟、代理和调试 HTTP、HTTPS 等 API。可从下方选择常用功能，也可通过上方菜单浏览全部功能。')}
+        {uiText('Mock, proxy, and debug HTTP, HTTPS, and other APIs. These are the key things you can do — open any one below, or use the navigation menu for the full feature set.', '使用 MockServer 模拟、代理和调试 HTTP、HTTPS 等 API。可从下方选择常用功能，也可通过左侧导航浏览全部功能。')}
       </Typography>
 
       {/* Returning-user awareness: when this server already holds state, offer a
@@ -276,7 +276,7 @@ export default function OnboardingPanel({ connectionParams }: OnboardingPanelPro
 
       <Box sx={{ mt: 2.5, pt: 2, borderTop: 1, borderColor: 'divider' }}>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-          {uiText('More in the tabs above (or see ', '更多功能请查看上方菜单（也可参阅')}
+          {uiText('More in the navigation menu (or see ', '更多功能请查看左侧导航（也可参阅')}
           <Link
             href="https://www.mock-server.com/mock_server/mockserver_ui.html"
             target="_blank"

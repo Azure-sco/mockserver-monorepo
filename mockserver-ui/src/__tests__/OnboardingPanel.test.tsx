@@ -110,7 +110,7 @@ describe('OnboardingPanel', () => {
     const user = userEvent.setup();
     renderPanel();
 
-    expect(screen.getByText(/More in the tabs above/i)).toBeInTheDocument();
+    expect(screen.getByText(/More in the navigation menu/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Drift' }));
     expect(useDashboardStore.getState().view).toBe('drift');
 

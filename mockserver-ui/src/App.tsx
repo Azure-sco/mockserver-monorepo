@@ -290,7 +290,7 @@ export default function App() {
       <DebugMismatchContext.Provider value={debugMismatch}>
       <GenerateStubContext.Provider value={generateStub}>
       <SetBreakpointContext.Provider value={setBreakpointPrefill}>
-        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden' }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gridTemplateRows: 'auto minmax(0, 1fr)', height: '100dvh', overflow: 'hidden' }}>
           <AppBar
             key={`appbar-${targetKey}`}
             onClearServer={handleClearServer}
@@ -298,6 +298,7 @@ export default function App() {
             onClearExpectations={handleClearExpectations}
             onShowShortcuts={() => setShortcutsOpen(true)}
           />
+          <Box sx={{ gridColumn: 2, gridRow: 2, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
           {/* Workspace switcher: its own row below the app bar so the tabs never
               compete with the navigation for horizontal space. Renders nothing
               until a second workspace exists. Kept OUTSIDE the ErrorBoundary
@@ -470,6 +471,7 @@ export default function App() {
               </Suspense>
             )}
           </ErrorBoundary>
+          </Box>
         </Box>
         <Snackbar
           open={notification !== null}
