@@ -209,6 +209,7 @@ export default function JsonEditor({
           border: 1,
           borderColor: markers.length > 0 ? 'error.main' : 'divider',
           borderRadius: 1,
+          '&:focus-within': { borderColor: 'primary.main', boxShadow: '0 0 0 3px var(--ms-tint)' },
           overflow: 'hidden',
           // Monaco's own placeholder grey is about 3:1 on its dark background.
           '& .monaco-editor .editorPlaceholder': { color: 'text.secondary' },
@@ -220,7 +221,16 @@ export default function JsonEditor({
         <Editor
           height={height}
           language={language}
-          theme={isDark ? 'vs-dark' : 'vs'}
+          beforeMount={api => {
+            for (const dark of [true, false]) {
+              api.editor.defineTheme(dark ? 'ms-dark' : 'ms-light', {
+                base: dark ? 'vs-dark' : 'vs', inherit: true, rules: [],
+                colors: { 'editor.background': dark ? '#1d1f29' : '#f7f8fb', 'editor.lineHighlightBorder': '#00000000',
+                  'editorLineNumber.foreground': dark ? '#989fb6' : '#687084' },
+              });
+            }
+          }}
+          theme={isDark ? 'ms-dark' : 'ms-light'}
           value={value}
           path={modelUri}
           onChange={handleChange}

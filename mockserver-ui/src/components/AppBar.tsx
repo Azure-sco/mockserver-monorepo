@@ -1,8 +1,5 @@
 import { NavAction, Sidebar } from './Sidebar';
-import AppsIcon from '@mui/icons-material/Apps';
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import MenuOpenIcon from '@mui/icons-material/MenuOpen';
-import BrandMark from './BrandMark';
+import Glyph from './Glyph';
 import MuiAppBar from '@mui/material/AppBar';
 import DashboardSession from './DashboardSession';
 import Toolbar from '@mui/material/Toolbar';
@@ -16,13 +13,8 @@ import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Box from '@mui/material/Box';
-import DarkModeIcon from '@mui/icons-material/DarkMode';
-import LightModeIcon from '@mui/icons-material/LightMode';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import TuneIcon from '@mui/icons-material/Tune';
-import SettingsIcon from '@mui/icons-material/Settings';
-import TroubleshootIcon from '@mui/icons-material/Troubleshoot';
-import RuleIcon from '@mui/icons-material/Rule';
 import ClockDialog from './ClockDialog';
 import ConfigurationDialog from './ConfigurationDialog';
 import ExplainUnmatchedDialog from './ExplainUnmatchedDialog';
@@ -58,10 +50,8 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import MenuIcon from '@mui/icons-material/Menu';
 import KeyboardIcon from '@mui/icons-material/Keyboard';
-import TabIcon from '@mui/icons-material/Tab';
 import type { ReactNode } from 'react';
 // Snackbar/Alert removed — mode errors now use the app-wide notification store
-import BuildIcon from '@mui/icons-material/Build';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import DownloadIcon from '@mui/icons-material/Download';
 import { useState, useEffect, useCallback } from 'react';
@@ -129,30 +119,6 @@ function statusColor(status: ConnectionStatus): 'success' | 'warning' | 'error' 
     default:
       return 'default';
   }
-}
-
-/**
- * MUI's default outlined-chip colours (`success.main`, `error.main`, …) are
- * dark enough to disappear against the primary-coloured AppBar background in
- * light mode. Override with pale tints of the same hue in light mode only;
- * in dark mode the defaults already contrast against the deep-blue bar so we
- * leave them alone.
- */
-function statusChipPaletteSx(themeMode: 'light' | 'dark', status: ConnectionStatus): Record<string, unknown> {
-  if (themeMode === 'dark') return {};
-  const tints: Record<ConnectionStatus, string> = {
-    // Each tint keeps at least 4.5:1 against the light primary bar.
-    connected: '#ccffd8',    // pale green
-    connecting: '#fff0d6',   // pale amber
-    error: '#ffe3e6',        // pale red
-    disconnected: 'rgba(255,255,255,0.9)',
-  };
-  const tint = tints[status] ?? 'rgba(255,255,255,0.9)';
-  return {
-    color: tint,
-    borderColor: tint,
-    '& .MuiChip-label': { color: tint },
-  };
 }
 
 interface NavTab {
@@ -340,6 +306,8 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
   const view = useDashboardStore((s) => s.view);
   const setView = useDashboardStore((s) => s.setView);
   const addWorkspace = useDashboardStore((s) => s.addWorkspace);
+  const workspaceName = useDashboardStore(s => s.workspaces.find(w => w.id === s.activeWorkspaceId)?.name);
+  const count = useDashboardStore(s => s.activeExpectationsTotal || s.activeExpectations.length);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -447,7 +415,10 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
   const shortcut = (value: ViewMode) => {
     const tab = NAV_TABS.find(item => item.value === value)!;
     return (
-      <NavAction key={value} icon={tab.icon} label={tab.label} ariaLabel={tab.ariaLabel}
+      <NavAction key={value} icon={value === 'get-started' ? <Glyph name="help" />
+        : value === 'composer' || value === 'dashboard' || value === 'traffic' || value === 'library' || value === 'scenarios'
+          ? <Glyph name={value} /> : tab.icon} label={tab.label} ariaLabel={tab.ariaLabel}
+        count={value === 'composer' && connectionStatus === 'connected' ? count : undefined}
         hint={tab.description ?? uiText('Learn how to create your first mock', '查看常用功能和操作步骤')}
         current={view === value ? 'page' : undefined} onClick={() => handleSelectView(value)} />
     );
@@ -455,26 +426,30 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
 
   return (
     <>
-      <MuiAppBar position="static" elevation={0} sx={{ gridColumn: '1 / -1', gridRow: 1, borderBottom: 1, borderColor: 'divider', borderRadius: 0 }}>
+      <MuiAppBar position="static" elevation={0} sx={{ gridColumn: mobile ? '1 / -1' : 2, gridRow: 1, borderBottom: 1, borderColor: 'divider', borderRadius: 0, bgcolor: 'background.paper', color: 'text.primary' }}>
         <Toolbar variant="dense" disableGutters sx={{
-          gap: { xs: 0.5, sm: 1 }, px: { xs: 1, sm: 2 }, minHeight: 48, py: 0.5,
-          '& .MuiIconButton-root': { borderRadius: '8px' },
+          gap: { xs: 0.5, sm: 1.5 }, px: { xs: 1, sm: 3 }, minHeight: 61, py: 0.5,
+          '& .MuiIconButton-root': { width: 32, height: 32, color: 'text.secondary' },
         }}>
           <Tooltip title={toggleNavLabel}>
             <IconButton size="small" color="inherit" aria-label={toggleNavLabel}
               aria-expanded={mobile ? drawerOpen : !compact}
               onClick={() => mobile ? setDrawerOpen(true) : setCollapsed(!collapsed)}>
-              {mobile ? <MenuIcon /> : compact ? <ChevronRightIcon /> : <MenuOpenIcon />}
+              {mobile ? <MenuIcon /> : <Glyph name="sidebar" />}
             </IconButton>
           </Tooltip>
-          <Typography variant="h6" sx={{
-            display: 'flex', alignItems: 'center', gap: 1, fontWeight: 700, fontSize: '1rem', letterSpacing: '-.4px',
-            '@media (max-width: 359px)': { display: 'none' },
-            '& svg': { color: themeMode === 'dark' ? 'primary.main' : 'inherit' },
-          }}>
-            <BrandMark />
-            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>MockServer</Box>
+          <Typography noWrap sx={{ color: 'text.secondary', borderLeft: '1px solid', borderColor: 'divider', pl: 2,
+            ml: .5, fontSize: 13, maxWidth: '25%', display: { xs: 'none', sm: 'block' } }}>
+            {workspaceName?.replace(/^Workspace (\d+)$/, uiText('Workspace $1', '工作区 $1'))}
           </Typography>
+          <Box aria-hidden sx={{ color: 'text.secondary', display: { xs: 'none', sm: 'block' } }}>›</Box>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Tooltip describeChild title={current.description}>
+              <Typography noWrap sx={{ fontSize: 13, fontWeight: 600, width: 'fit-content', maxWidth: '100%' }}>
+                {current.label}
+              </Typography>
+            </Tooltip>
+          </Box>
           <Tooltip title={uiText(`MockServer at ${serverUrl}`, `MockServer 地址 ${serverUrl}`)}>
             <Chip
               data-testid="connection-status"
@@ -484,8 +459,10 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
               color={statusColor(connectionStatus)}
               variant="outlined"
               sx={{
-                textTransform: 'capitalize',
-                ...statusChipPaletteSx(themeMode, connectionStatus),
+                color: 'text.primary', border: 0, fontSize: 13, fontWeight: 450, gap: .4,
+                '&::before': { content: '""', width: 7, height: 7, borderRadius: '50%',
+                  background: connectionStatus === 'connected' ? '#10b981' : connectionStatus === 'connecting' ? '#cf8b23' : '#d34c68',
+                  boxShadow: '0 0 0 4px var(--ms-soft)' },
               }}
             />
           </Tooltip>
@@ -498,32 +475,24 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
                 variant="outlined"
                 sx={{
                   fontSize: '0.7rem',
-                  ...(themeMode === 'light' ? {
-                    color: 'rgba(255,255,255,0.9)',
-                    borderColor: 'rgba(255,255,255,0.4)',
-                    '& .MuiChip-label': { color: 'rgba(255,255,255,0.9)' },
-                  } : {}),
                 }}
               />
             </Tooltip>
           )}
-          <Typography noWrap title={current.label} sx={{ flex: 1, minWidth: 0, ml: { xs: 0.5, sm: 1.5 }, pl: { sm: 2 },
-            borderLeft: { sm: '1px solid #ffffff40' }, fontSize: '0.85rem', fontWeight: 600 }}>
-            {current.label}
-          </Typography>
+          <Divider orientation="vertical" sx={{ height: 16 }} />
           <Tooltip title={uiText('New workspace — an independent view and set of search filters', '新建工作区，单独保存当前视图和筛选条件')}>
             <Button size="small" color="inherit" onClick={addWorkspace} aria-label={uiText('New workspace', '新建工作区')}
               sx={{ minWidth: 30, gap: 0.75, textTransform: 'none' }}>
-              <TabIcon fontSize="small" />
+              <Glyph name="workspace" />
               <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>{uiText('New workspace', '新建工作区')}</Box>
             </Button>
           </Tooltip>
-          <DashboardSession />
           <Tooltip title={uiText(`Switch to ${themeMode === 'dark' ? 'light' : 'dark'} mode`, `切换到${themeMode === 'dark' ? '浅色' : '深色'}模式`)}>
             <IconButton size="small" color="inherit" onClick={toggleTheme} aria-label={uiText(`Switch to ${themeMode === 'dark' ? 'light' : 'dark'} mode`, `切换到${themeMode === 'dark' ? '浅色' : '深色'}模式`)}>
-              {themeMode === 'dark' ? <LightModeIcon fontSize="small" /> : <DarkModeIcon fontSize="small" />}
+              <Glyph name={themeMode === 'dark' ? 'sun' : 'moon'} />
             </IconButton>
           </Tooltip>
+          <DashboardSession />
         </Toolbar>
       </MuiAppBar>
 
@@ -532,19 +501,19 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
         {primaryViews.map(shortcut)}
         <Divider />
         <Box className="nav-heading">{uiText('Debugging', '调试工具')}</Box>
-        <NavAction icon={<TroubleshootIcon />} label={uiText('Match analysis', '匹配分析')}
+        <NavAction icon={<Glyph name="analysis" />} label={uiText('Match analysis', '匹配分析')}
           ariaLabel={uiText('Explain unmatched requests', '分析未匹配的请求')}
           hint={uiText('Find why a request missed its rule', '找出请求没有命中规则的原因')} onClick={() => setExplainOpen(true)} />
-        <NavAction icon={<RuleIcon />} label={uiText('Test matcher', '匹配预览')}
+        <NavAction icon={<Glyph name="match" />} label={uiText('Test matcher', '匹配预览')}
           ariaLabel={uiText('Matcher test playground', '预览规则匹配')}
           hint={uiText('Compare a sample request with a rule before saving', '用示例请求预览匹配结果，无需注册规则')} onClick={() => setPlaygroundOpen(true)} />
         {shortcut('library')}
-        <NavAction icon={<BuildIcon />} label={uiText('Import / export', '导入与导出')}
+        <NavAction icon={<Glyph name="transfer" />} label={uiText('Import / export', '导入与导出')}
           ariaLabel={uiText('Import / export tools', '导入和导出工具')} menu
           hint={uiText('Import an API definition, export a contract or compare requests', '导入接口定义、导出契约或对比请求')}
           onClick={event => setToolsAnchorEl(event.currentTarget)} />
         <Divider />
-        <NavAction icon={<AppsIcon />} label={uiText('Advanced features', '更多功能')}
+        <NavAction icon={<Glyph name="more" />} label={uiText('Advanced features', '更多功能')}
           expanded={advanced && !compact} current={isAdvanced ? 'true' : undefined}
           hint={uiText('Browse all views by category', '按分类浏览全部功能，包括断点、验证、性能测试和 AI')}
           onClick={() => { setCollapsed(false); setAdvancedOpen(compact || !advanced); }} />
@@ -561,7 +530,7 @@ export default function AppBar({ onClearServer, onClearLogs, onClearExpectations
         <Box sx={{ flex: 1 }} />
         <Divider />
         {shortcut('get-started')}
-        <NavAction icon={<SettingsIcon />} label={uiText('Server tools', '系统工具')}
+        <NavAction icon={<Glyph name="settings" />} label={uiText('Server tools', '系统工具')}
           hint={uiText('Mode, configuration, shortcuts and data management', '管理运行模式、配置、快捷键和服务器数据')}
           expanded={showTools && !compact} onClick={event => {
             setCollapsed(false);

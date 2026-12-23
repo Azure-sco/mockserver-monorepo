@@ -1,3 +1,4 @@
+import MethodBadge from './MethodBadge';
 import { uiText } from '../lib/dashboardLocale';
 import { useMemo, useState, useCallback, useRef, useLayoutEffect, memo } from 'react';
 import { useTransientFlag } from '../hooks/useTransientFlag';
@@ -779,8 +780,8 @@ function TrafficRowImpl({
       sx={{
         display: 'flex',
         alignItems: 'center',
-        gap: 0.75,
-        px: 1,
+        gap: 1.25,
+        px: 2,
         py: 0.5,
         cursor: 'pointer',
         '&:focus-visible': { outline: 2, outlineColor: 'primary.main', outlineOffset: -2 },
@@ -789,7 +790,7 @@ function TrafficRowImpl({
         '&:hover': { bgcolor: selected ? 'action.selected' : 'action.hover' },
         borderBottom: 1,
         borderColor: 'divider',
-        minHeight: 36,
+        minHeight: 48,
         // One line per row: the path truncates (its tooltip has the whole of it)
         // and the chips keep their place instead of wrapping under the time.
         flexWrap: 'nowrap',
@@ -820,7 +821,7 @@ function TrafficRowImpl({
       <Typography
         variant="caption"
         title={timestamp ?? undefined}
-        sx={{ fontFamily: monospaceFontFamily, color: 'text.secondary', minWidth: 24, flexShrink: 0, whiteSpace: 'nowrap' }}
+        sx={{ fontFamily: monospaceFontFamily, color: 'text.secondary', fontSize: 12, minWidth: 94, flexShrink: 0, whiteSpace: 'nowrap' }}
       >
         {/* The time it happened, not a position in the list. This section is a
             capped live window, so an ordinal renumbers on every push and refers
@@ -835,24 +836,14 @@ function TrafficRowImpl({
         variant="outlined"
         sx={{ height: 18, fontSize: '0.6rem', flexShrink: 0, '& .MuiChip-label': { px: 0.5 } }}
       />
-      <Typography
-        variant="caption"
-        sx={{
-          fontFamily: monospaceFontFamily,
-          fontWeight: 600,
-          color: 'primary.main',
-          flexShrink: 0,
-        }}
-      >
-        {summary.method ?? '?'}
-      </Typography>
+      <MethodBadge method={summary.method ?? '?'} />
       <Tooltip title={`${summary.host ?? ''}${summary.path ?? ''}`} disableInteractive>
         <Typography
           variant="caption"
           noWrap
           data-testid="traffic-row-path"
           sx={{
-            fontFamily: monospaceFontFamily,
+            fontFamily: 'var(--ms-code)', fontSize: 13,
             flex: '1 1 0',
             minWidth: 40,
             overflow: 'hidden',
@@ -868,7 +859,8 @@ function TrafficRowImpl({
           label={summary.statusCode}
           size="small"
           color={statusColor(summary.statusCode)}
-          sx={{ height: 18, fontSize: '0.6rem', flexShrink: 0, '& .MuiChip-label': { px: 0.5 } }}
+          sx={{ height: 22, fontSize: 12, flexShrink: 0, color: summary.statusCode >= 400 ? 'var(--ms-bad)' : 'var(--ms-ok)',
+            bgcolor: 'color-mix(in srgb, currentColor 9%, transparent)' }}
         />
       )}
       {model && (
@@ -2742,8 +2734,8 @@ export default function TrafficInspector() {
         display: 'flex',
         // Stack master-over-detail on small screens, side-by-side on md+.
         flexDirection: stacked ? 'column' : 'row',
-        gap: 1,
-        p: 1,
+        gap: 1.5,
+        px: 2, py: 1.5,
         overflow: 'hidden',
         minHeight: 0,
       }}
@@ -2778,6 +2770,14 @@ export default function TrafficInspector() {
           overflow: 'clip',
           // Disable the width transition while actively dragging so the pane
           // tracks the pointer 1:1.
+          containerType: 'inline-size',
+          '& [data-traffic-row-key]': {
+            '@container (max-width: 540px)': {
+              gap: .75, px: 1,
+              '& > .MuiTypography-caption:first-of-type': { minWidth: 0, fontSize: 11 },
+              '& [data-testid="traffic-row-path"]': { fontSize: 12 },
+            },
+          },
           transition:
             stacked || masterWidth.dragging ? undefined : 'width 0.2s ease',
         }}
@@ -2792,8 +2792,7 @@ export default function TrafficInspector() {
             flexWrap: 'wrap',
             columnGap: 1,
             rowGap: 0.5,
-            px: 1,
-            py: 0.25,
+            px: 2, py: 1, minHeight: 52, bgcolor: 'var(--ms-soft)',
             borderBottom: 1,
             borderColor: 'divider',
             flexShrink: 0,
@@ -2843,7 +2842,7 @@ export default function TrafficInspector() {
             id="traffic-inspector-search"
             value={trafficSearch}
             onChange={setTrafficSearch}
-            maxWidth={200}
+            maxWidth={270}
           />
           <Tooltip title={uiText('Pick two requests to diff field-by-field', '选择两条请求，逐字段查看差异')}>
             <ToggleButton
@@ -3030,7 +3029,7 @@ export default function TrafficInspector() {
             <ProgressiveList
           pinnedToTail={follow}
               count={filtered.length}
-              estimateSize={40}
+              estimateSize={48}
               getKey={(i) => filtered[i]!.item.key}
               renderRow={(i) => {
                 const { item, summary } = filtered[i]!;

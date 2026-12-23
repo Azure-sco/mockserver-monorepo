@@ -1,47 +1,47 @@
 * { box-sizing: border-box; }
 :root {
-  --ink: #f4f6f6;
-  --secondary: #a7afb1;
-  --hint: #939a9d;
-  --stroke: #44494b;
-  --on-primary: #071719;
-  --danger: #ff9898;
-  --warning: #ffcc80;
+  --ink: #edeef6;
+  --secondary: #b6bad2;
+  --hint: #989fb6;
+  --stroke: #42455a;
+  --on-primary: #201d36;
+  --danger: #ff859a;
+  --warning: #f2b559;
   --bar: var(--ms-paper);
-  --edge: #4a696e;
-  --front: #233337;
-  --side: #162327;
-  --metal-lit: #40585c;
-  --metal: #25383c;
-  --glass-lit: #95f1f3;
+  --edge: #65638f;
+  --front: #292940;
+  --side: #1d2032;
+  --metal-lit: #4c4b73;
+  --metal: #343455;
+  --glass-lit: #c4beff;
   --glass: var(--ms-primary);
-  --etch: #074853;
-  --rim: #bffbff;
-  --beam: #87faff;
-  --wire: #36afbc;
+  --etch: #31276d;
+  --rim: #ddd9ff;
+  --beam: #c9c1ff;
+  --wire: #8982e8;
   --shadow: 0 1px 3px #0005;
   --ring: color-mix(in srgb, var(--ms-primary) 17%, transparent);
 }
 :root[data-theme="light"] {
-  --ink: #191e20;
-  --secondary: #586366;
-  --hint: #697577;
-  --stroke: #c7cfd0;
+  --ink: #191d2c;
+  --secondary: #52596c;
+  --hint: #687084;
+  --stroke: #d8dce7;
   --on-primary: #fff;
-  --danger: #b22432;
-  --warning: #8a5300;
-  --bar: var(--ms-primary);
-  --edge: #80a6ac;
-  --front: #d1e4e5;
-  --side: #a9c8cb;
+  --danger: #b63350;
+  --warning: #865307;
+  --bar: var(--ms-paper);
+  --edge: #9492c8;
+  --front: #e2e3f9;
+  --side: #c6c7ec;
   --metal-lit: #fff;
-  --metal: #e1eeef;
-  --glass-lit: #119ba4;
-  --glass: #00636d;
-  --etch: #edffff;
-  --rim: #228289;
-  --beam: #00535e;
-  --wire: #20858b;
+  --metal: #edeefa;
+  --glass-lit: #8982ff;
+  --glass: #5548db;
+  --etch: #f4f3ff;
+  --rim: #5349cc;
+  --beam: #584cc5;
+  --wire: #7972d6;
   --shadow: 0 1px 3px #0f172a12;
 }
 body { margin: 0; font: 14px/1.5 var(--ms-font); color: var(--ink); }
@@ -64,18 +64,17 @@ button {
 button:focus-visible { outline: 2px solid var(--ms-primary); outline-offset: 3px; }
 .masthead, .brand { display: flex; align-items: center; }
 .masthead {
-  min-height: 48px;
+  min-height: 62px;
   justify-content: space-between;
-  padding: 0 20px;
-  color: white;
+  padding: 0 22px;
+  color: var(--ink);
   background: var(--bar);
-  box-shadow: 0 1px 0 #ffffff12, var(--shadow);
+  border-bottom: 1px solid var(--ms-line);
 }
-.brand { font-size: 16px; font-weight: 700; letter-spacing: -.4px; gap: 8px; }
-:root[data-theme="dark"] .brand svg { color: var(--ms-primary); }
-.theme { width: 36px; height: 36px; }
-.theme:hover { background: #ffffff1c; }
-.theme:focus-visible { outline-color: white; }
+.brand { font: 700 20px "Segoe UI", Arial, sans-serif; letter-spacing: -.8px; gap: 10px; }
+.brand svg { color: var(--ms-primary); width: 31px; height: 34px; }
+.theme { width: 36px; height: 36px; color: var(--secondary); }
+.theme:hover { background: var(--ms-soft); }
 .workspace {
   align-self: center;
   display: grid;
@@ -88,7 +87,7 @@ button:focus-visible { outline: 2px solid var(--ms-primary); outline-offset: 3px
 .scene { color: var(--wire); }
 .signal { display: block; width: 100%; overflow: visible; }
 .stack { filter: drop-shadow(0 18px 16px rgba(0, 8, 10, .23)); }
-:root[data-theme="light"] .stack { filter: drop-shadow(0 18px 15px #1a646321); }
+:root[data-theme="light"] .stack { filter: drop-shadow(0 18px 15px #4739a31c); }
 .packets { font: 600 15px "Roboto Mono", Consolas, monospace; }
 .packets rect { stroke: var(--edge); fill: var(--ms-paper); }
 .packets text { fill: var(--ink); }
@@ -148,14 +147,14 @@ input:autofill { -webkit-text-fill-color: var(--ink); box-shadow: inset 0 0 0 50
 form[data-error="true"] .secret { border-color: var(--danger); box-shadow: none; }
 #caps { color: var(--warning); }
 .submit {
-  background: var(--ms-primary);
-  color: var(--on-primary);
+  background: #5b50e6;
+  color: white;
   width: 100%;
   height: 44px;
   font-size: 15px;
   font-weight: 600;
 }
-.submit:enabled:hover { background: color-mix(in srgb, var(--ms-primary), var(--ink) 9%); }
+.submit:enabled:hover { background: #4e43cf; }
 .submit:disabled { cursor: progress; }
 .submit:disabled::before {
   content: "";

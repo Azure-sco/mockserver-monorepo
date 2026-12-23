@@ -329,9 +329,14 @@ export default function ScenarioPanel({ connectionParams }: ScenarioPanelProps) 
   }, [connectionParams, scenarioName, triggerState, currentState, refreshList]);
 
   return (
-    <Paper variant="outlined" sx={{ p: 1.5, mb: 1 }}>
+    <Paper variant="outlined" sx={{ p: 3, mb: 1, borderRadius: '12px',
+      '& .MuiInputBase-root.MuiOutlinedInput-root': { height: 38, fontSize: 13 },
+      '& .MuiButton-root.MuiButton-sizeSmall': { height: 36, fontSize: 13, px: 2 },
+      '& .MuiDivider-root': { my: 2.5 },
+      '& .MuiTypography-caption': { fontSize: 13, mb: 1 },
+    }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-        <Typography variant="subtitle2" sx={{ fontWeight: 600, fontSize: '0.8rem' }}>
+        <Typography variant="h6" sx={{ fontWeight: 650, fontSize: 20 }}>
           {uiText("Scenario State Machine", "场景状态机")}
         </Typography>
         <Tooltip title={uiText("Refresh the list of existing scenarios", "刷新已有场景列表")}>
@@ -550,7 +555,8 @@ export default function ScenarioPanel({ connectionParams }: ScenarioPanelProps) 
 
       {/* Cross-protocol scenario legend (F15) */}
       <Divider sx={{ my: 1 }} />
-      <Box sx={{ px: 0.5 }}>
+      <Box component="details" sx={{ color: 'text.secondary', fontSize: 13, '& summary': { cursor: 'pointer', mb: 1 } }}>
+        <summary>{uiText('Cross-protocol scenarios', '了解跨协议联动')}</summary>
         <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.65rem', display: 'block' }}>
           {uiText("Cross-protocol correlation: Expectations with ", "跨协议联动：配置了 ")}<code>crossProtocolScenarios</code>{uiText(" advance scenario state when matched, enabling coordinated behaviour across HTTP, gRPC, DNS, and SSE protocols. Triggers from one protocol can advance the state machine for expectations matched by another. Use the Trigger button above or the ", " 的 Mock 规则在匹配时会推进场景状态，使 HTTP、gRPC、DNS 和 SSE 之间能够联动。一个协议中的匹配可以推进另一个协议的场景状态。也可以点击上方的“触发切换”或调用 ")}<code>/trigger</code>{uiText(" endpoint to manually advance a cross-protocol scenario.", " 端点，手动推进跨协议场景。")}
         </Typography>

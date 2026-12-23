@@ -121,6 +121,56 @@ async function business(page) {
     console.log('PASS rule CRUD, exact matching, per-parameter mismatches, missing values and deletion');
 }
 
+async function ruleList(page) {
+    step = 'rule list, search and drawer CRUD';
+    const path = '/ui-list/' + randomUUID();
+    const copy = path + '-copy';
+    const search = page.getByRole('searchbox', { name: /^(Search rules|搜索规则)$/ });
+    const row = route => page.getByText(route, { exact: true }).first();
+    const pathField = page.getByTestId('quick-mock-path');
+    const save = async code => {
+        step = 'rule list save ' + code;
+        await page.getByTestId('quick-mock-status-code').fill(String(code));
+        await page.getByTestId('quick-mock-submit').click();
+        await page.getByTestId('register-success').waitFor();
+        await page.getByRole('button', { name: /^(Back to rules|返回规则列表)$/ }).click();
+        step = 'rule list closing drawer ' + code;
+        await page.locator('.rule-sheet').waitFor({ state: 'hidden' });
+    };
+    const check = async (route, status) => {
+        const res = await fetch(data.origin + route, { signal: AbortSignal.timeout(5000), redirect: 'error' });
+        assert.equal(res.status, status);
+    };
+    await page.getByRole('button', { name: /^(Mocks view|Mock 规则页面)$/ }).click();
+    await page.getByTestId('new-rule').click();
+    await pathField.fill(path);
+    await save(201);
+    await check(path, 201);
+    await search.fill(path);
+    step = 'rule list open detail';
+    await row(path).click();
+    await page.getByRole('button', { name: /^(Edit|编辑规则)$/ }).click();
+    assert.equal(await pathField.inputValue(), path);
+    await save(202);
+    await check(path, 202);
+    await row(path).click();
+    await page.getByRole('button', { name: /^(Duplicate|复制为新规则)$/ }).click();
+    await pathField.fill(copy);
+    await save(203);
+    await check(copy, 203);
+    await check(path, 202);
+    for (const route of [copy, path]) {
+        step = 'rule list delete ' + (route === copy ? 'copy' : 'original');
+        await page.getByRole('button', { name: new RegExp('^(Actions for|操作) GET ' + route + '$') }).click();
+        await page.getByRole('menuitem', { name: /^(Delete|删除规则)$/ }).click();
+        await page.getByRole('button', { name: /^(Delete|确认删除)$/ }).click();
+        await row(route).waitFor({ state: 'hidden' });
+        await check(route, 404);
+    }
+    await search.clear();
+    console.log('PASS rule list, search, details, create, update, duplicate and delete on the business origin');
+}
+
 async function tryIt(page) {
     step = 'Try It default target on the authenticated dashboard';
     const id = randomUUID();
@@ -131,6 +181,7 @@ async function tryIt(page) {
         httpResponse: { statusCode: 202, body: 'try-it-matched' }
     }, 201);
     await page.getByRole('button', { name: /^(Mocks view|Mock 规则页面)$/ }).click();
+    await page.getByTestId('new-rule').click();
     await page.getByTestId('quick-mock-path').fill(path);
     await page.getByRole('button', { name: /^(Advanced|高级模式)$/ }).click();
     await page.getByRole('button', { name: /^(Try It|试发 HTTP 请求…)$/ }).click();
@@ -166,6 +217,7 @@ async function tryIt(page) {
     await widget.getByTestId('try-it-failure').filter({ hasText: /Redirect stopped|已停止跳转/ }).waitFor();
     assert(!followed, 'Business headers must never be forwarded on redirect');
     page.off('request', observe);
+    await page.locator('.rule-sheet').getByRole('button', { name: /^(Close|关闭)$/ }).first().click();
     await api(page, 'clear?type=expectations', { id });
     console.log('PASS Try It business origin, session isolation, management denial and blocked redirect');
 }
@@ -308,6 +360,7 @@ async function main() {
         }
         console.log('PASS wrong password, login, dashboard WSS, refresh, secure cookie and CSRF denial');
         await business(page);
+        await ruleList(page);
         await tryIt(page);
         step = 'create rule for restart check';
         await api(page, 'expectation', {

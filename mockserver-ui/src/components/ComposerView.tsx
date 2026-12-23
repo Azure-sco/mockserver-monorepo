@@ -4313,7 +4313,7 @@ function ExistingMocksList({
             : uiText(`No ${kindLabel(kind)} mocks yet — fill in the form below to add one.`, `暂无 ${kindLabel(kind)} Mock 规则。填写下方表单即可创建。`)}
         </Typography>
       ) : (
-        <Box sx={{ maxHeight: 200, overflowY: 'auto', border: 1, borderColor: 'divider', borderRadius: 1 }}>
+        <Box sx={{ maxHeight: 116, overflowY: 'auto', border: 1, borderColor: 'divider', borderRadius: 1 }}>
           <List dense disablePadding>
             {filtered.map((e) => {
               const idShort = e.key.slice(0, 8);
@@ -4487,7 +4487,7 @@ function QuickMockForm({
             value={staticState.body}
             onChange={(next) => setStaticState({ ...staticState, body: next })}
             placeholder={'{"hello":"world"}'}
-            height={160}
+            height={190}
           />
         )}
         <KeptFieldsPanel items={keptFields} />
@@ -4528,10 +4528,9 @@ function QuickMockForm({
           </span>
         </Tooltip>
         <Typography variant="caption" color="text.secondary">
-          {uiText("Need headers, matchers, forwarding, fault injection, or other response types?", "需要设置请求头、匹配条件、转发、故障注入或其他响应类型？")}{' '}
           <Link component="button" type="button" variant="caption" underline="hover" onClick={onSwitchToAdvanced}>
             {uiText("Switch to Advanced", "切换到高级模式")}
-          </Link>.
+          </Link>
         </Typography>
       </Box>
     </Paper>
@@ -4544,6 +4543,8 @@ function QuickMockForm({
 
 export interface ComposerViewProps {
   connectionParams: ConnectionParams;
+  startQuick?: boolean;
+  onReturn?: () => void;
 }
 
 /**
@@ -4692,14 +4693,14 @@ function initialGrpcStreamState(): GrpcStreamState {
   };
 }
 
-export default function ComposerView({ connectionParams }: ComposerViewProps) {
+export default function ComposerView({ connectionParams, startQuick, onReturn }: ComposerViewProps) {
   const activeExpectations = useDashboardStore((s) => s.activeExpectations);
   const activeExpectationsTotal = useDashboardStore((s) => s.activeExpectationsTotal);
   const pendingEditExpectation = useDashboardStore((s) => s.pendingEditExpectation);
   const clearPendingEditExpectation = useDashboardStore((s) => s.clearPendingEditExpectation);
   const setView = useDashboardStore((s) => s.setView);
 
-  const [mode, setMode] = useState<ComposerMode>(getInitialMode);
+  const [mode, setMode] = useState<ComposerMode>(() => startQuick ? 'quick' : getInitialMode());
 
   // Top-level tab on the Mocks page: 0 = Compose (the expectation builder),
   // 1 = Scenarios (the stateful mock state-machine panel, moved here from the
@@ -5102,7 +5103,7 @@ export default function ComposerView({ connectionParams }: ComposerViewProps) {
     // "sync React state from an external system" case the rule exempts; the
     // effect clears the signal at the end so it runs exactly once per hand-off.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMode('advanced');
+    setMode(startQuick ? 'quick' : 'advanced');
     // A hand-off may arrive while the Scenarios tab is active (the Scenarios
     // view's per-mock Edit). Switch to the Compose tab so the loaded form (and
     // its now-prefilled Scenario section) is actually visible.
@@ -5165,7 +5166,7 @@ export default function ComposerView({ connectionParams }: ComposerViewProps) {
     }
     // Consume the hand-off so re-renders don't reload it.
     clearPendingEditExpectation();
-  }, [pendingEditExpectation, activeExpectations, loadExistingItem, clearPendingEditExpectation, prefillScenarioBinding]);
+  }, [startQuick, pendingEditExpectation, activeExpectations, loadExistingItem, clearPendingEditExpectation, prefillScenarioBinding]);
 
   // Standard kind picker only lists expectations that AREN'T LLM
   // Conversation scenarios — those have their own picker on the
@@ -5264,7 +5265,7 @@ export default function ComposerView({ connectionParams }: ComposerViewProps) {
   const [tryItOpen, setTryItOpen] = useState(false);
 
   return (
-    <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0 }}>
+    <Box data-editor-size={mode === 'advanced' || composerTab ? 'large' : 'small'} sx={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0 }}>
       <Tabs
         value={composerTab}
         onChange={(_, v: number) => setComposerTab(v)}
@@ -5291,9 +5292,7 @@ export default function ComposerView({ connectionParams }: ComposerViewProps) {
       >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
-          <Typography variant="h5">
-            {uiText("Mocks", "Mock 规则")}
-          </Typography>
+          {!onReturn && <Typography variant="h5">{uiText('Mocks', 'Mock 规则')}</Typography>}
           {/* Quick vs Advanced mode. Quick shows only the 90%-case fields for a
               simple HTTP mock; Advanced reveals every option. */}
           <ToggleButtonGroup
@@ -5314,27 +5313,10 @@ export default function ComposerView({ connectionParams }: ComposerViewProps) {
             }}
             aria-label={uiText("Form complexity", "表单模式")}
             color="primary"
-            sx={{
-              // Make the active mode obvious and on-brand: the selected segment is
-              // a solid cyan (primary) pill, the other a cyan outline, so it clearly
-              // reads as a two-option switch you can toggle.
-              '& .MuiToggleButton-root': {
-                textTransform: 'none',
-                px: 1.75,
-                py: 0.4,
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                color: 'primary.main',
-                borderColor: 'primary.main',
-                transition: (t) => t.transitions.create(['background-color', 'color', 'border-color']),
-                '&:not(.Mui-selected):hover': { backgroundColor: 'action.hover' },
-                '&.Mui-selected': {
-                  color: 'primary.contrastText',
-                  backgroundColor: 'primary.main',
-                  '&:hover': { backgroundColor: 'primary.dark' },
-                },
-              },
-            }}
+            sx={{ bgcolor: 'var(--ms-soft)', p: '4px', '& .MuiToggleButton-root': {
+              border: 0, borderRadius: '6px !important', px: 2, py: .5, fontSize: 13, color: 'text.secondary',
+              '&.Mui-selected': { bgcolor: 'background.paper', color: 'primary.main' },
+            } }}
           >
             <ToggleButton value="quick" aria-label={uiText("Quick mock", "快速模式")}>{uiText("Quick mock", "快速模式")}</ToggleButton>
             <ToggleButton value="advanced" aria-label={uiText("Advanced", "高级模式")}>{uiText("Advanced", "高级模式")}</ToggleButton>
@@ -6118,6 +6100,7 @@ export default function ComposerView({ connectionParams }: ComposerViewProps) {
               </Box>
             )}
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+              {onReturn && <Button size="small" variant="contained" onClick={onReturn}>{uiText('Back to rules', '返回规则列表')}</Button>}
               <Button
                 size="small"
                 variant="contained"

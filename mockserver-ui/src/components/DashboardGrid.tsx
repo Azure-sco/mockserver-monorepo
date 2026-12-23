@@ -134,7 +134,7 @@ export default function DashboardGrid() {
         gridTemplateColumns: `${col.value}fr ${1 - col.value}fr`,
         gridTemplateRows: `${row.value}fr ${1 - row.value}fr`,
         gap: 1,
-        p: 1,
+        px: 2, py: 1.5,
         overflow: 'hidden',
         minHeight: 0,
       }}

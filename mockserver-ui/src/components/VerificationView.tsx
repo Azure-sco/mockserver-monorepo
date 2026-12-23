@@ -436,9 +436,9 @@ export default function VerificationView({ connectionParams }: { connectionParam
   };
 
   return (
-    <Box sx={{ flex: 1, overflow: 'auto', p: 1.5 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{uiText('Verification', '请求与响应验证')}</Typography>
+    <Box sx={{ flex: 1, overflow: 'auto', px: 4, py: 3 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+        <Typography variant="h5">{uiText('Verification', '请求与响应验证')}</Typography>
         <ToggleButtonGroup
           size="small" exclusive value={mode}
           onChange={(_, v: 'single' | 'sequence' | null) => { if (v) { setMode(v); setResult(null); } }}
@@ -448,9 +448,12 @@ export default function VerificationView({ connectionParams }: { connectionParam
           <ToggleButton value="sequence">{uiText('Ordered sequence', '按顺序验证')}</ToggleButton>
         </ToggleButtonGroup>
       </Box>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+      <Box component="details" sx={{ mb: 2, color: 'text.secondary', fontSize: 13 }}>
+        <summary style={{ cursor: 'pointer' }}>{uiText('How verification works', '如何设置验证条件')}</summary>
+        <Typography variant="body2" sx={{ mt: 1 }}>
         {uiText('Assert against what MockServer has already seen. Both matchers are optional — fill the request, the response, or both: a request matcher alone checks received requests; a response matcher alone checks recorded responses for proxied/forwarded traffic (any request); when both are given they must match on the same exchange. Pass means it happened the expected number of times; fail shows the closest matches and the actual count.', '根据 MockServer 已记录的流量进行验证。请求和响应的匹配条件均为选填。只填请求条件时检查接收的请求，只填响应条件时检查代理或转发所记录的响应，同时填写则要求同一次交互满足两组条件。匹配次数符合预期即通过，失败时会显示最接近的匹配项及实际次数。')}
-      </Typography>
+        </Typography>
+      </Box>
 
       {mode === 'single' ? (
         <Paper variant="outlined" sx={{ p: 2 }}>

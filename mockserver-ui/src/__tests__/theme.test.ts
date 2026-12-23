@@ -22,7 +22,7 @@ function contrast(a: string, b: string): number {
 }
 const BACKGROUNDS: Record<ThemeMode, string[]> = {
   light: ['#ffffff', '#fafafa'],
-  dark: ['#1e1e1e', '#121212'],
+  dark: ['#1e1e1e', '#121212', '#15161d'],
 };
 
 describe('buildTheme', () => {
@@ -38,12 +38,12 @@ describe('buildTheme', () => {
 
   it('dark theme has dark background', () => {
     const theme = buildTheme('dark');
-    expect(theme.palette.background.default).toBe('#121212');
+    expect(theme.palette.background.default).toBe('#15161d');
   });
 
   it('light theme has light background', () => {
     const theme = buildTheme('light');
-    expect(theme.palette.background.default).toBe('#fafafa');
+    expect(theme.palette.background.default).toBe('#ffffff');
   });
 });
 

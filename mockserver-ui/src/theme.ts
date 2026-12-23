@@ -188,10 +188,16 @@ function elevationShadows(mode: ThemeMode) {
 export function buildTheme(mode: ThemeMode) {
   const isDark = mode === 'dark';
   const elevation = elevationShadows(mode);
+  const c = surfaces[mode];
 
   return createTheme({
     palette: {
       mode,
+      text: { primary: c.ink, secondary: c.muted },
+      divider: c.line,
+      action: { hover: c.hover, selected: c.tint },
+      success: { main: c.ok },
+      error: { main: c.bad },
       ...(isDark
         ? {
             background: {
@@ -217,7 +223,7 @@ export function buildTheme(mode: ThemeMode) {
               main: surfaces.light.primary,
             },
             secondary: {
-              main: '#c43e00',
+              main: '#605996',
             },
             warning: {
               main: '#b85000',
@@ -237,15 +243,15 @@ export function buildTheme(mode: ThemeMode) {
       // 0.82 / 0.875rem) so components can migrate to variants without resizing.
       fontSize: 14,
       // Larger panel/section titles (cluster around 0.875–1rem).
-      h5: { fontSize: '1rem', fontWeight: 600, lineHeight: 1.4 },
-      h6: { fontSize: '0.875rem', fontWeight: 600, lineHeight: 1.4 },
+      h5: { fontSize: 22, fontWeight: 670, lineHeight: 1.4, letterSpacing: '-.5px' },
+      h6: { fontSize: 16, fontWeight: 630, lineHeight: 1.4 },
+      body1: { fontSize: 14, lineHeight: 1.55 },
       // Subtitles — the dense label rows (0.78 / 0.75rem clusters).
       subtitle1: { fontSize: '0.78rem', fontWeight: 600, lineHeight: 1.45 },
       subtitle2: { fontSize: '0.75rem', fontWeight: 600, lineHeight: 1.45 },
       // Body text — secondary/compact rows (0.82 / 0.78rem clusters).
-      body2: { fontSize: '0.78rem', lineHeight: 1.5 },
-      // Smallest metadata / chip-ish text (0.7 / 0.65rem clusters).
-      caption: { fontSize: '0.7rem', lineHeight: 1.4 },
+      body2: { fontSize: 13, lineHeight: 1.55 },
+      caption: { fontSize: 12, lineHeight: 1.5 },
     },
     transitions: {
       duration: {
@@ -256,6 +262,24 @@ export function buildTheme(mode: ThemeMode) {
       },
     },
     components: {
+      MuiMenuItem: { styleOverrides: { root: { minHeight: 36, fontSize: 13, borderRadius: 6, gap: 6 } } },
+      MuiMenu: { styleOverrides: { list: { padding: 5 }, paper: { border: '1px solid ' + c.line, boxShadow: elevation.raised } } },
+      MuiDialog: { styleOverrides: { paper: { border: '1px solid ' + c.line, borderRadius: 13, boxShadow: elevation.raised } } },
+      MuiDialogTitle: { styleOverrides: { root: { padding: '20px 24px', fontSize: 18 } } },
+      MuiDialogActions: { styleOverrides: { root: { padding: '14px 24px', borderTop: '1px solid ' + c.line } } },
+      MuiBackdrop: { styleOverrides: { root: { '&:not(.MuiBackdrop-invisible)': { backgroundColor: 'rgba(15,17,35,.35)', backdropFilter: 'blur(3px)' } } } },
+      MuiTab: { styleOverrides: { root: { textTransform: 'none', fontSize: 13, fontWeight: 550 } } },
+      MuiTextField: { defaultProps: { size: 'small' } },
+      MuiInputBase: { styleOverrides: { root: { fontSize: 14 } } },
+      MuiInputLabel: { styleOverrides: { root: { fontSize: 14 } } },
+      MuiOutlinedInput: { styleOverrides: {
+        notchedOutline: { borderColor: isDark ? '#414459' : '#d8dce7' },
+        root: { borderRadius: 7, transition: 'box-shadow .15s', '&.Mui-focused': { boxShadow: '0 0 0 3px ' + c.tint },
+          '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderWidth: 1 } },
+      } },
+      MuiIconButton: { styleOverrides: { root: { borderRadius: 7, color: c.muted, '&:hover': { color: c.ink } } } },
+      MuiAlert: { styleOverrides: { root: { fontSize: 13, borderRadius: 8 } } },
+      MuiTableCell: { styleOverrides: { root: { borderColor: c.row, fontSize: 13 }, head: { background: c.soft, color: c.muted, fontWeight: 500 } } },
       MuiCssBaseline: {
         styleOverrides: {
           body: {
@@ -283,7 +307,7 @@ export function buildTheme(mode: ThemeMode) {
           // Outlined Paper keeps the crisp 1px border; elevated Paper gets the
           // soft layered shadow instead of MUI's default flat ramp.
           outlined: {
-            border: `1px solid ${elevation.border}`,
+            border: '1px solid ' + c.line,
           },
           elevation1: {
             boxShadow: elevation.resting,
@@ -312,7 +336,7 @@ export function buildTheme(mode: ThemeMode) {
       MuiAppBar: {
         styleOverrides: {
           root: {
-            boxShadow: elevation.appBar,
+            boxShadow: 'none', backgroundColor: c.paper, color: c.ink,
             backgroundImage: 'none',
           },
         },
@@ -323,10 +347,15 @@ export function buildTheme(mode: ThemeMode) {
         },
         styleOverrides: {
           root: {
+            '&.MuiButton-contained.MuiButton-colorPrimary': {
+              background: '#5b50e6', color: '#fff', '&:hover': { background: '#4e43cf' },
+              boxShadow: '0 2px 4px #5142d01c',
+            },
+            '&.MuiButton-outlined.MuiButton-colorPrimary': { borderColor: c.line, color: c.sub, '&:hover': { borderColor: c.primary, color: c.primary } },
             // Dev-tool house style: no shouty uppercase, rounded to the system radius.
             textTransform: 'none',
-            borderRadius: 8,
-            fontWeight: 600,
+            borderRadius: 7,
+            fontWeight: 550,
             transition: transitions.forProps([
               'background-color',
               'border-color',

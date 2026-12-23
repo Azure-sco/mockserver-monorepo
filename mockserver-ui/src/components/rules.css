@@ -1,0 +1,110 @@
+.rules {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 32px clamp(24px,3vw,52px) 18px;
+  overflow: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.rule-heading,.rule-tools,.rule-segments,.rule-search,.rule-footer,.rule-link,.rule-detail>div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rule-heading { justify-content: space-between; }
+.rule-heading h1,.rule-heading h2 { margin: 0 auto 0 0; font-size: 25px; font-weight: 680; line-height: 1.4; letter-spacing: -.7px; }
+.rule-heading h2 { font-size: 18px; letter-spacing: -.35px; }
+.rules .rule-heading .MuiButton-root,.rule-tools .MuiButton-root { min-height: 37px; min-width: 78px; font-size: 13px; padding: 6px 14px; }
+.rule-tools { margin: 24px 0 16px; flex-wrap: wrap; }
+.rule-segments { gap: 2px; background: var(--ms-soft); border-radius: 8px; padding: 4px; margin-right: auto; }
+.rule-segments button,.rule-table button:not(.MuiIconButton-root) {
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  padding: 0;
+}
+.rule-segments button {
+  color: var(--ms-sub);
+  padding: 0 13px;
+  height: 29px;
+  border-radius: 6px;
+  transition: background .16s,color .16s;
+}
+.rule-segments button:hover { color: var(--ms-primary); }
+.rule-segments button[aria-pressed=true] { background: var(--ms-paper); color: var(--ms-ink); font-weight: 600; box-shadow: 0 1px 4px #15133121; }
+.rule-segments span { margin-left: 9px; color: var(--ms-muted); font-weight: 450; font-size: 12px; }
+.rule-segments button[aria-pressed=true] span { color: var(--ms-primary); }
+.rule-search {
+  width: clamp(240px,20vw,360px);
+  height: 37px;
+  border: 1px solid var(--ms-line);
+  border-radius: 8px;
+  color: var(--ms-muted);
+  gap: 7px;
+  padding: 0 11px;
+}
+.rule-search:focus-within { border-color: var(--ms-primary); box-shadow: 0 0 0 3px var(--ms-tint); }
+.rule-search input { font: inherit; flex: 1; min-width: 0; background: none; color: var(--ms-ink); border: 0; outline: 0; }
+.rule-search input::placeholder { color: var(--ms-muted); }
+.rule-search kbd { padding: 1px 6px; font: 12px/17px var(--ms-code); border: 1px solid var(--ms-line); border-radius: 4px; }
+.rule-table {
+  border: 1px solid var(--ms-line);
+  border-radius: 12px;
+  overflow: auto;
+  min-height: 240px;
+  scrollbar-width: thin;
+}
+.rule-table table { width: 100%; min-width: 735px; table-layout: fixed; border-collapse: separate; border-spacing: 0; text-align: left; }
+.rule-table th { position: sticky; top: 0; z-index: 1; background: var(--ms-soft); color: var(--ms-muted); font-weight: 500; height: 44px; }
+.rule-table th,.rule-table td { padding: 0 12px; border-bottom: 1px solid var(--ms-row); }
+.rule-table th:first-child,.rule-table td:first-child { padding-left: 24px; }
+.rule-table th:nth-child(2) { width: 16%; }
+.rule-table th:nth-child(3) { width: 17%; }
+.rule-table th:nth-child(4),.rule-table th:nth-child(5) { width: 11%; min-width: 85px; }
+.rule-table th:last-child { width: 64px; }
+.rule-table td { height: 70px; color: var(--ms-sub); }
+.rule-table tr:last-child td { border: none; }
+.rule-table tbody tr { cursor: pointer; transition: background .14s; }
+.rule-table tbody tr:is(:hover,:focus-within) { background: var(--ms-hover); }
+.rule-table .rule-link { max-width: 100%; gap: 9px; }
+.rule-link strong,.rule-detail strong { font: 600 14px/1.5 var(--ms-code); color: var(--ms-ink); }
+.rule-link strong,.rule-table small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rule-link:hover strong,.rule-table th button:hover { color: var(--ms-primary); }
+.rule-table small { display: block; margin-top: 5px; font: 12px/16px var(--ms-code); color: var(--ms-muted); }
+.rule-action::before { display: inline-block; content: ''; width: 7px; height: 7px; margin-right: 8px; background: var(--ms-primary); opacity: .82; border-radius: 50%; }
+.rule-status { color: var(--ms-muted); }
+.rule-status b { font: 600 13px var(--ms-code); }
+.rule-footer { justify-content: space-between; margin-top: 17px; color: var(--ms-muted); }
+.rule-footer .MuiPaginationItem-root.Mui-selected { background: var(--ms-tint); color: var(--ms-primary); font-weight: 600; }
+.rule-empty { display: grid; gap: 12px; color: var(--ms-muted); padding: 52px 16px; justify-items: center; }
+.rule-empty b { font-size: 16px; color: var(--ms-ink); }
+.rules button:focus-visible { outline: 2px solid var(--ms-primary); outline-offset: 2px; }
+.MuiDrawer-paper.rule-sheet { width: min(560px,95vw); border-radius: 0; box-shadow: -12px 0 40px #11142e15; }
+.rule-sheet:has([data-editor-size=large]) { width: min(1120px,90vw); }
+.rule-sheet>.rule-heading { padding: 18px 24px; border-bottom: 1px solid var(--ms-line); }
+.rule-detail { padding: 24px; flex: 1; overflow: auto; overflow-wrap: anywhere; }
+.rule-detail .rule-json { display: block; overflow: auto; font: 13px/1.7 var(--ms-code); background: var(--ms-soft); white-space: pre-wrap; border-radius: 9px; padding: 16px; }
+.rule-sheet [data-editor-size]>.MuiTabs-root { padding-inline: 12px; }
+.rule-sheet [data-editor-size=small] [data-testid=quick-mock-form] .MuiLink-root { color: var(--ms-sub); }
+.rule-sheet [data-editor-size=small] [data-testid=quick-mock-form] .MuiLink-root:hover { color: var(--ms-primary); }
+.rule-sheet [data-editor-size]>.MuiBox-root { padding: 20px 24px; }
+.rule-sheet [data-testid=quick-mock-form] { border: 0; padding: 0; gap: 22px; }
+.rule-sheet [data-testid=quick-mock-form] .MuiTypography-subtitle2 { font-size: 13px; margin-bottom: 14px; letter-spacing: 0; }
+.rule-sheet [data-testid=quick-mock-form]>.MuiBox-root:last-child { flex-direction: row-reverse; border-top: 1px solid var(--ms-line); padding-top: 18px; }
+.rule-sheet [data-testid=quick-mock-submit] { min-height: 37px; padding-inline: 15px; }
+@media (max-height: 820px) {
+  .rule-table td { height: 61px; }
+  .rules { padding-top: 26px; }
+  .rule-tools { margin-top: 20px; }
+}
+@media (max-width: 920px) {
+  .rules { padding-inline: 14px; }
+  .rule-segments { max-width: 100%; overflow: auto; flex-shrink: 0; white-space: nowrap; }
+  .rule-search { flex: 1; min-width: 175px; }
+  .rule-heading { flex-wrap: wrap; }
+}

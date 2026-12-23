@@ -18,6 +18,7 @@ import type { ConversationPredicates } from '../lib/llmTraffic';
 import JsonViewer from './JsonViewer';
 import TruncatedBodyNotice from './TruncatedBodyNotice';
 import { useLoadFullRow } from '../hooks/useLoadFullRow';
+import MethodBadge from './MethodBadge';
 import DescriptionDisplay from './DescriptionDisplay';
 import PredicatePills from './PredicatePills';
 import { monospaceFontFamily, transitions } from '../theme';
@@ -381,7 +382,7 @@ function JsonListItem({ item, index, turnPosition, expanded: expandedProp, onTog
               component="span"
               title={item.value['id']}
               sx={{
-                maxWidth: { xs: '9ch', sm: '38%' },
+                maxWidth: { xs: '8ch', sm: '14ch' }, color: 'text.secondary', flexShrink: 0,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 fontFamily: monospaceFontFamily,
@@ -395,20 +396,14 @@ function JsonListItem({ item, index, turnPosition, expanded: expandedProp, onTog
           )}
           {requestParts ? (
             <>
-              <Box
-                component="span"
-                sx={{ fontFamily: monospaceFontFamily, fontSize: '0.85em', fontWeight: 600, minWidth: 50 }}
-              >
-                {requestParts.method ?? '·'}
-              </Box>
-              <Box sx={{ flex: 1, minWidth: 0 }} />
+              <MethodBadge method={requestParts.method ?? '·'} />
               <Box
                 component="span"
                 sx={{
                   fontFamily: monospaceFontFamily,
-                  fontSize: '0.85em',
-                  color: 'text.secondary',
-                  textAlign: 'right',
+                  fontSize: 12, ml: .5, flex: 1, minWidth: 0,
+                  color: 'text.primary',
+                  textAlign: 'left',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',

@@ -82,6 +82,7 @@ async function gotoView(page: Page, view: string): Promise<void> {
 
 async function openAdvanced(page: Page): Promise<void> {
   await gotoView(page, 'composer');
+  await page.getByTestId('new-rule').click();
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
   await expect(page.getByText('Expectation kind')).toBeVisible();
 }
@@ -141,7 +142,7 @@ test('Mock menu lists its five views and each one opens', async ({ page }) => {
   await gotoView(page, 'dashboard');
   const views: Array<[string, string, RegExp]> = [
     ['Get started view', 'get-started', /Welcome to MockServer/],
-    ['Mocks view', 'composer', /Quick mock/],
+    ['Mocks view', 'composer', /New rule/],
     ['Scenarios view', 'scenarios', /Scenario State Machine/],
     ['gRPC services view', 'grpc', /gRPC Services/],
     ['AsyncAPI broker mock view', 'async', /AsyncAPI Broker Mock/],
@@ -208,6 +209,7 @@ test('Get Started offers a jump to the Dashboard when the server already has moc
 test('Quick mock: the primary action works keyboard-only and the mock is served', async ({ page, request }) => {
   const path = `/quick/kbd-${Date.now()}`;
   await gotoView(page, 'composer');
+  await page.getByTestId('new-rule').click();
   const quick = page.getByTestId('quick-mock-form');
   // Monaco lazy-loads; let it mount before driving focus through it.
   await expect(quick.locator('.monaco-editor .view-lines')).toBeVisible();
@@ -234,6 +236,7 @@ test('Quick mock: the primary action works keyboard-only and the mock is served'
 
 test('E2E-MOCK-2: Tab moves focus out of the Quick mock response-body editor (no keyboard trap), which is announced as "Response body"', async ({ page }) => {
   await gotoView(page, 'composer');
+  await page.getByTestId('new-rule').click();
   const quick = page.getByTestId('quick-mock-form');
   await expect(quick.locator('.monaco-editor .view-lines')).toBeVisible();
   // a path enables Register, so it can take focus
@@ -294,6 +297,7 @@ test('E2E-MOCK-2: Ctrl+M switches only the focused editor to Tab-indents when th
 
 test('Quick mock: Register is disabled until a path is entered, and switching to Advanced keeps the draft', async ({ page }) => {
   await gotoView(page, 'composer');
+  await page.getByTestId('new-rule').click();
   const quick = page.getByTestId('quick-mock-form');
   const registerMock = page.getByRole('button', { name: 'Register mock' });
   await expect(registerMock).toBeDisabled();
@@ -863,6 +867,7 @@ test('Quick mock: a 256 KiB response body pasted into the real editor round-trip
   const payload = JSON.stringify({ blob: 'x'.repeat(256 * 1024) });
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN });
   await gotoView(page, 'composer');
+  await page.getByTestId('new-rule').click();
   const quick = page.getByTestId('quick-mock-form');
   await quick.getByLabel('Path', { exact: true }).fill(path);
   await expect(quick.locator('.monaco-editor .view-lines')).toBeVisible();
@@ -968,6 +973,7 @@ test('Advanced: malformed JSON body matcher blocks Register with the reason', as
 
 test('E2E-MOCK-3: an empty or out-of-range response status code is rejected before registering', async ({ page, request }) => {
   await gotoView(page, 'composer');
+  await page.getByTestId('new-rule').click();
   const quick = page.getByTestId('quick-mock-form');
   const status = quick.getByLabel('Status code', { exact: true });
   const registerMock = page.getByRole('button', { name: 'Register mock' });
@@ -1286,6 +1292,7 @@ test.describe('narrow window, light theme', () => {
     await page.getByRole('button', { name: 'Expand sidebar' }).click();
     await page.getByRole('button', { name: 'Mocks view' }).click();
     await expect(page).toHaveURL(/#\/composer$/);
+    await page.getByTestId('new-rule').click();
     await noHorizontalPageScroll(page);
     await page.screenshot({ path: test.info().outputPath('composer-quick-light-1024.png') });
 

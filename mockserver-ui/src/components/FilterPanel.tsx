@@ -404,7 +404,7 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
   }, [presets, persist]);
 
   return (
-    <Card variant="outlined" sx={{ mx: 1, mt: 1, flexShrink: 0 }}>
+    <Card variant="outlined" sx={{ mx: 2, mt: 2, mb: .5, flexShrink: 0, boxShadow: 'none', borderRadius: '10px' }}>
       <ButtonBase
         onClick={toggleExpanded}
         aria-expanded={expanded}
@@ -416,9 +416,9 @@ export default function FilterPanel({ onFilterChange }: FilterPanelProps) {
           textAlign: 'left',
           px: 2,
           py: 1,
-          bgcolor: filterEnabled ? 'primary.main' : 'action.hover',
-          color: filterEnabled ? 'primary.contrastText' : 'text.primary',
-          '&:hover': { opacity: 0.9 },
+          bgcolor: filterEnabled ? 'action.selected' : 'background.paper',
+          color: filterEnabled ? 'primary.main' : 'text.secondary',
+          '&:hover': { bgcolor: 'action.hover' },
           '&.Mui-focusVisible': { outline: 2, outlineColor: 'primary.main', outlineOffset: -2 },
         }}
       >

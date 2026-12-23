@@ -36,7 +36,7 @@ function contrast(fg: Rgba, bg: Rgba): number {
 }
 
 const theme = buildTheme('light');
-const bar = parse(theme.palette.primary.main);
+const bar = parse(theme.palette.background.paper);
 
 function renderLight() {
   render(

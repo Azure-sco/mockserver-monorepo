@@ -1,10 +1,10 @@
+import { transitions } from '../theme';
 import { useRef, useLayoutEffect, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import Chip from '@mui/material/Chip';
 import { useTailFollow } from '../hooks/useTailFollow';
-import { transitions } from '../theme';
 import OperatorSearchField from './OperatorSearchField';
 import { uiText } from '../lib/dashboardLocale';
 
@@ -121,14 +121,9 @@ export default function Panel({
         flexDirection: 'column',
         height: '100%',
         overflow: 'hidden',
-        // Gentle affordance: the panel lifts and its border warms on hover so the
-        // dashboard feels responsive rather than inert. Uses the shared transition
-        // token and theme shadow ramp so motion stays consistent.
+        borderRadius: '11px',
         transition: transitions.forProps(['box-shadow', 'border-color']),
-        '&:hover': {
-          boxShadow: (theme) => theme.shadows[2],
-          borderColor: 'primary.main',
-        },
+        '&:hover': { borderColor: 'var(--ms-muted)', boxShadow: '0 1px 4px #24284d0a' },
       }}
     >
       <Box
@@ -138,8 +133,7 @@ export default function Panel({
           flexWrap: 'wrap',
           rowGap: 0.5,
           columnGap: 1,
-          px: 1,
-          py: 0.25,
+          px: 1.5, py: .75, bgcolor: 'var(--ms-soft)', minHeight: 44,
           borderBottom: 1,
           borderColor: 'divider',
           flexShrink: 0,

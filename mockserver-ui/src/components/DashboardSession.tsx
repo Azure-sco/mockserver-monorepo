@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Tooltip from '@mui/material/Tooltip';
 import Button from '@mui/material/Button';
-import Logout from '@mui/icons-material/Logout';
+import Glyph from './Glyph';
 import { uiText } from '../lib/dashboardLocale';
 import { sessionRequest } from '../lib/dashboardSession';
 import { useDashboardStore } from '../store';
@@ -70,7 +70,7 @@ export default function DashboardSession() {
   return (
     <Tooltip describeChild title={uiText('End this session and return to sign-in', '结束当前会话，返回登录页')}>
       <span>
-        <Button color="inherit" size="small" startIcon={<Logout />} disabled={leaving}
+        <Button color="inherit" size="small" startIcon={<Glyph name="logout" size={16} />} disabled={leaving}
           onClick={logout} sx={{ whiteSpace: 'nowrap', textTransform: 'none', '@media (max-width: 359px)': { '& .MuiButton-startIcon': { display: 'none' } } }}>
           {uiText('Sign out', '退出登录')}
         </Button>

@@ -44,7 +44,7 @@ const MetricsView = lazy(() => import('./components/MetricsView'));
 
 // Lazy-loaded so the Monaco editor (multi-MB) bundle only loads when the
 // Composer tab is opened, keeping it off the initial dashboard load.
-const ComposerView = lazy(() => import('./components/ComposerView'));
+const RuleWorkspace = lazy(() => import('./components/RuleWorkspace'));
 
 // Lazy-loaded so the LLM Optimise screen's report rendering stays off the initial
 // dashboard load (it is only needed when the LLM Optimise tab is opened).
@@ -309,16 +309,7 @@ export default function App() {
             <Typography
               variant="body2"
               data-testid="view-description"
-              sx={{
-                flexShrink: 0,
-                px: 1.5,
-                py: 0.5,
-                color: 'text.secondary',
-                bgcolor: 'action.hover',
-                borderBottom: 1,
-                borderColor: 'divider',
-                fontSize: '0.8rem',
-              }}
+              sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)' }}
             >
               {NAV_TAB_DESCRIPTIONS[view]}
             </Typography>
@@ -384,8 +375,8 @@ export default function App() {
               </Suspense>
             )}
             {view === 'composer' && (
-              <Suspense fallback={<Box sx={{ p: 2 }}>{uiText('Loading composer…', '正在加载 Mock 规则编辑器…')}</Box>}>
-                <ComposerView connectionParams={params} />
+              <Suspense fallback={<Box sx={{ p: 3 }}>{uiText('Loading rules…', '正在加载 Mock 规则…')}</Box>}>
+                <RuleWorkspace connectionParams={params} key={activeWorkspaceId} />
               </Suspense>
             )}
             {view === 'library' && (
@@ -460,7 +451,7 @@ export default function App() {
             )}
             {view === 'scenarios' && (
               <Suspense fallback={<Box sx={{ p: 2 }}>{uiText('Loading scenarios…', '正在加载场景…')}</Box>}>
-                <Box sx={{ flex: 1, overflow: 'auto', p: 1.5 }}>
+                <Box sx={{ flex: 1, overflow: 'auto', p: 3 }}>
                   <ScenarioPanel connectionParams={params} />
                 </Box>
               </Suspense>

@@ -80,6 +80,7 @@ test('creates an expectation in the composer, then streams the matching request 
 
   // Land straight on the composer (the store reads the view from the URL hash).
   await page.goto('./#/composer');
+  await page.getByTestId('new-rule').click();
   await expect(page.locator('html')).toHaveAttribute('lang', locale);
 
   const connection = page.getByTestId('connection-status');
@@ -146,6 +147,7 @@ test('creates, updates and clears an expectation through the dashboard UI, chang
   const path = `/e2e/crud-${stamp}`;
 
   await page.goto('./#/composer');
+  await page.getByTestId('new-rule').click();
   await expect(page.getByText('connected', { exact: true })).toBeVisible();
 
   // Advanced mode exposes the Expectation ID field, so create + update are
@@ -222,6 +224,7 @@ test('authors the response body in the REAL Monaco editor, validates malformed J
   const body = `"${marker}"`;
 
   await page.goto('./#/composer');
+  await page.getByTestId('new-rule').click();
   await expect(page.getByText('connected', { exact: true })).toBeVisible();
 
   const quick = page.getByTestId('quick-mock-form');

@@ -362,9 +362,9 @@ const DETAILS: Record<ExportScope, Partial<Record<ExportFormat, ExportDetail>>> 
   },
 };
 
-function ExportTab({ connectionParams }: { connectionParams: ConnectionParams }) {
-  const [scope, setScope] = useState<ExportScope>('requests');
-  const [format, setFormat] = useState<ExportFormat>('har');
+export function ExportTab({ connectionParams, rules = false }: { connectionParams: ConnectionParams; rules?: boolean }) {
+  const [scope, setScope] = useState<ExportScope>(rules ? 'expectations' : 'requests');
+  const [format, setFormat] = useState<ExportFormat>(rules ? 'json' : 'har');
   const [downloading, setDownloading] = useState(false);
   const [copied, flashCopied] = useTransientFlag(false);
   const [error, setError] = useState<ReturnType<typeof humanizeError> | null>(null);
