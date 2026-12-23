@@ -147,14 +147,14 @@ input:autofill { -webkit-text-fill-color: var(--ink); box-shadow: inset 0 0 0 50
 form[data-error="true"] .secret { border-color: var(--danger); box-shadow: none; }
 #caps { color: var(--warning); }
 .submit {
-  background: #5b50e6;
+  background: var(--ms-accent);
   color: white;
   width: 100%;
   height: 44px;
   font-size: 15px;
   font-weight: 600;
 }
-.submit:enabled:hover { background: #4e43cf; }
+.submit:enabled:hover { background: var(--ms-accentHover); }
 .submit:disabled { cursor: progress; }
 .submit:disabled::before {
   content: "";

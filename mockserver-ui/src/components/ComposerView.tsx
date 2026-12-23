@@ -4545,6 +4545,7 @@ export interface ComposerViewProps {
   connectionParams: ConnectionParams;
   startQuick?: boolean;
   onReturn?: () => void;
+  onRegistered?: () => void;
 }
 
 /**
@@ -4693,7 +4694,7 @@ function initialGrpcStreamState(): GrpcStreamState {
   };
 }
 
-export default function ComposerView({ connectionParams, startQuick, onReturn }: ComposerViewProps) {
+export default function ComposerView({ connectionParams, startQuick, onReturn, onRegistered }: ComposerViewProps) {
   const activeExpectations = useDashboardStore((s) => s.activeExpectations);
   const activeExpectationsTotal = useDashboardStore((s) => s.activeExpectationsTotal);
   const pendingEditExpectation = useDashboardStore((s) => s.pendingEditExpectation);
@@ -4860,6 +4861,7 @@ export default function ComposerView({ connectionParams, startQuick, onReturn }:
       setRegisteredLabel(null);
       try {
         const lintWarnings = await registerExpectation(connectionParams, m, action);
+        onRegistered?.();
         trackFeature('expectation_created');
         setRegisteredLintWarnings(lintWarnings);
         const label = m.dns ? m.dns.dnsName : `${m.method || 'ANY'} ${m.path}`;
@@ -4874,7 +4876,7 @@ export default function ComposerView({ connectionParams, startQuick, onReturn }:
         setRegistering(false);
       }
     },
-    [connectionParams, matcher],
+    [connectionParams, matcher, onRegistered],
   );
 
   const loadExistingItem = useCallback(

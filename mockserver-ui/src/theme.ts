@@ -347,11 +347,14 @@ export function buildTheme(mode: ThemeMode) {
         },
         styleOverrides: {
           root: {
-            '&.MuiButton-contained.MuiButton-colorPrimary': {
-              background: '#5b50e6', color: '#fff', '&:hover': { background: '#4e43cf' },
+            '&.MuiButton-contained.MuiButton-colorPrimary:not(.Mui-disabled)': {
+              backgroundColor: c.accent, color: '#fff', '&:hover': { backgroundColor: c.accentHover },
               boxShadow: '0 2px 4px #5142d01c',
             },
-            '&.MuiButton-outlined.MuiButton-colorPrimary': { borderColor: c.line, color: c.sub, '&:hover': { borderColor: c.primary, color: c.primary } },
+            '&.MuiButton-contained.Mui-disabled': {
+              backgroundColor: c.line, color: c.muted, boxShadow: 'none',
+            },
+            '&.MuiButton-outlined.MuiButton-colorPrimary:not(.Mui-disabled)': { borderColor: c.line, color: c.sub, '&:hover': { borderColor: c.primary, color: c.primary } },
             // Dev-tool house style: no shouty uppercase, rounded to the system radius.
             textTransform: 'none',
             borderRadius: 7,

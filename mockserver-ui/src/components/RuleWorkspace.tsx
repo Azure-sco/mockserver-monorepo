@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Dialog, DialogContent, DialogTitle, Drawer, IconButton,
   LinearProgress, Menu, MenuItem, Pagination, Popover, TextField, Tooltip } from '@mui/material';
+import ContentCopy from '@mui/icons-material/ContentCopy';
 import MoreHoriz from '@mui/icons-material/MoreHoriz';
 import { useDashboardStore } from '../store';
 import type { ConnectionParams } from '../hooks/useConnectionParams';
@@ -113,6 +114,21 @@ export default function RuleWorkspace({ connectionParams }: { connectionParams: 
     });
   }
 
+  function invalidateSnapshot() {
+    // A full-list request started before this write must not restore stale rows.
+    request.current?.abort();
+    setSnapshot(null);
+  }
+
+  async function copyId(id: string) {
+    try {
+      await navigator.clipboard.writeText(id);
+      notify({ severity: 'success', message: t('Rule ID copied', '已复制完整规则 ID') });
+    } catch {
+      notify({ severity: 'error', message: t('Could not copy rule ID', '复制规则 ID 失败') });
+    }
+  }
+
   async function confirmDelete() {
     if (!remove?.id || deleting.current) return;
     deleting.current = true;
@@ -130,7 +146,7 @@ export default function RuleWorkspace({ connectionParams }: { connectionParams: 
           activeExpectationsTotal: Math.max(activeExpectations.length, state.activeExpectationsTotal - 1),
         };
       });
-      setSnapshot(null);
+      invalidateSnapshot();
       notify({ severity: 'success', message: t('Rule deleted', '规则已删除') });
     } catch (e) {
       if (epoch === useDashboardStore.getState().connectionEpoch) notify({ severity: 'error', message: humanizeError(e).message });
@@ -178,7 +194,7 @@ export default function RuleWorkspace({ connectionParams }: { connectionParams: 
         </Popover>
       </div>
       {(total > live.length || snapshot) && <Alert severity="info" sx={{ mb: 1 }}
-        action={<Button size="small" disabled={busy} onClick={snapshot ? () => setSnapshot(null) : loadAll}>
+        action={<Button size="small" disabled={busy} onClick={snapshot ? invalidateSnapshot : loadAll}>
           {snapshot ? t('Back to live', '返回实时列表') : t('Load all', '加载全部')}</Button>}>
         {snapshot ? t('Full snapshot · not live', '当前为全量快照，不会实时更新') :
           t(`Showing ${live.length} of ${total} live rules`, `当前只显示实时推送的 ${live.length} 条，共 ${total} 条。加载全部后可跨页搜索。`)}
@@ -200,7 +216,16 @@ export default function RuleWorkspace({ connectionParams }: { connectionParams: 
             <tr key={row.item.key} onClick={() => open(row, 'detail')}>
               <td><button className="rule-link" title={row.method + ' ' + row.route}>
                 <MethodBadge method={row.method} /><strong>{row.route}</strong>
-              </button><small title={row.id}>{row.id || '—'}</small></td>
+              </button>
+                <small>{row.id ? (
+                  <Tooltip title={row.id} describeChild>
+                    <button type="button" className="rule-id" aria-label={t('Copy rule ID ', '复制规则 ID ') + row.id}
+                      onClick={e => { e.stopPropagation(); void copyId(row.id); }}>
+                      {row.id.slice(0, 8)}<ContentCopy sx={{ fontSize: 12 }} />
+                    </button>
+                  </Tooltip>
+                ) : '—'}</small>
+              </td>
               <td><span className="rule-action">{row.action}</span>{row.scenario && <small title={row.scenario}>{row.scenario}</small>}</td>
               <td><Status code={row.code} /></td>
               <td>{row.remaining ?? t('Unlimited', '不限')}</td>
@@ -255,7 +280,7 @@ export default function RuleWorkspace({ connectionParams }: { connectionParams: 
           </Box>
         </>}
         {editor && <Suspense fallback={<LinearProgress />}>
-          <Composer connectionParams={connectionParams} startQuick={quick} onReturn={() => { setEditor(null); setSnapshot(null); }} />
+          <Composer connectionParams={connectionParams} startQuick={quick} onRegistered={invalidateSnapshot} onReturn={() => setEditor(null)} />
         </Suspense>}
       </Drawer>
       <Dialog open={exporting} onClose={() => setExporting(false)} fullWidth maxWidth="md">
